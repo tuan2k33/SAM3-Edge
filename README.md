@@ -1,0 +1,192 @@
+# sam3-deploy
+
+Real-time open-vocabulary detection and instance segmentation on multi-camera RTSP streams using [SAM3](https://github.com/facebookresearch/sam3) and NVIDIA DeepStream 9.
+
+**Workflow:** define classes in a config file → `run.sh` exports a TRT FP16 engine (once) → runs a DeepStream pipeline → saves annotated mp4.
+
+---
+
+## Requirements
+
+- NVIDIA GPU, CUDA 13.0, TensorRT 10.x
+- DeepStream 9 + pyservicemaker
+- Python packages: `torch`, `transformers`, `onnx`, `opencv-python`
+- SAM3 checkpoint at `weights/sam3.pt`
+
+---
+
+## Quick start — live RTSP cameras
+
+### 1. Write `config.txt`
+
+```ini
+[sources]
+urls =
+    rtsp://user:pass@192.168.1.10:554
+    rtsp://user:pass@192.168.1.11:554
+
+[model]
+classes = adult, child, phone
+mask_mode = 1
+
+[pipeline]
+width = 1920
+height = 1080
+infer_interval = 4
+run_seconds = 60
+```
+
+| Field | Description |
+|-------|-------------|
+| `urls` | RTSP sources, one per line (any number) |
+| `classes` | Comma-separated class names to detect |
+| `mask_mode` | `0` = detection only · `1` = detection + instance mask |
+| `width` / `height` | Pipeline resolution (all sources scaled to this) |
+| `infer_interval` | Run inference every N+1 frames; tracker fills the rest |
+| `run_seconds` | Stop after N seconds; `0` or omit = run until Ctrl+C |
+| `output_file` | Output path; omit = auto-named `output/vis_{mode}_{classes}_{timestamp}.mp4` |
+
+> `config.txt` contains RTSP credentials — it is in `.gitignore` and never committed.
+
+### 2. Run
+
+```bash
+./run.sh
+```
+
+`run.sh` reads `config.txt`, exports the engine if needed, then starts the pipeline.
+
+To force re-export after changing classes:
+```bash
+rm -rf sam3_1_adult_child_phone/
+./run.sh
+```
+
+---
+
+## Quick start — local video file
+
+### 1. Write `config_video.txt`
+
+```ini
+[model]
+classes = adult, child, phone
+mask_mode = 1
+
+[pipeline]
+width = 1920
+height = 1080
+infer_interval = 4
+```
+
+No `[sources]` needed — the video file is the source.
+No `run_seconds` needed — duration is read from the video automatically.
+`output_file` is auto-named from the video filename if omitted.
+
+`config_video.txt` is committed to the repo (no credentials).
+
+### 2. Run
+
+```bash
+CUDA_VISIBLE_DEVICES=1 python3 ds9_video.py video_test/my_video.mp4
+```
+
+Internally this:
+1. Downloads `mediamtx` once to `.mediamtx/` (single binary, ~30 MB)
+2. Starts a local RTSP server at `rtsp://localhost:8554/live`
+3. Loops the video via `ffmpeg` into that server
+4. Runs `ds9_rtsp.py` pointed at `localhost:8554/live`
+5. Saves output to `output/vis_{mode}_{classes}_{video_stem}.mp4`
+
+Make sure the engine exists first — run `./run.sh` or `specialize.py` once with the same classes/mask_mode as in `config_video.txt`.
+
+---
+
+## Manual steps
+
+### Export engine only
+
+```bash
+CUDA_VISIBLE_DEVICES=1 python3 specialize.py \
+    --classes adult child phone --mask 1 --device cuda
+# → sam3_1_adult_child_phone/sam3.onnx + sam3.engine + config_infer.txt + labels.txt
+```
+
+Add `--skip-trt` to stop after ONNX export.
+
+### Run RTSP pipeline only
+
+```bash
+CUDA_VISIBLE_DEVICES=1 python3 ds9_rtsp.py
+```
+
+### Recompile C++ parser (after editing `nvdsparsebbox_sam3.cpp`)
+
+```bash
+g++ -shared -fPIC -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
+    -I/opt/nvidia/deepstream/deepstream/sources/includes \
+    -I/usr/local/cuda-13.0/targets/x86_64-linux/include \
+    -std=c++14
+```
+
+---
+
+## How it works
+
+```
+specialize.py  (run once per class set)
+  SAM3 ViT backbone + FPN + DETR decoder
+    └─ text class embeddings baked as ONNX constants
+    └─ mask head output: 36×36 fp16 per object  (mask_mode=1)
+  → sam3_{mode}_{classes}/sam3.engine  (TRT FP16)
+
+ds9_rtsp.py  (runtime — live cameras or via ds9_video.py)
+  N× nvurisrcbin (RTSP)
+    → nvstreammux → nvinfer (SAM3 engine, interval=4)
+        → nvtracker (NvDCF, propagates boxes to skipped frames)
+            → nvmultistreamtiler → nvdsosd (boxes + masks)
+                → nvh264enc → mp4mux → output/
+
+ds9_video.py  (video file wrapper)
+  ffmpeg loop → mediamtx (localhost:8554) → ds9_rtsp.py
+```
+
+---
+
+## File structure
+
+```
+sam3-deploy/
+├── run.sh                    # one-shot: config.txt → engine → pipeline
+├── specialize.py             # export SAM3 → ONNX → TRT engine
+├── ds9_rtsp.py               # multi-cam DeepStream RTSP pipeline
+├── ds9_video.py              # restream local video → run ds9_rtsp.py
+├── nvdsparsebbox_sam3.cpp    # DeepStream custom bbox/mask parser
+├── libnvdsinfer_sam3.so      # compiled parser
+├── config_video.txt          # model/pipeline settings for video inference
+├── config.txt                # sources + settings for live cameras
+├── weights/                  # sam3.pt
+├── sam3_{mode}_{classes}/    # generated: onnx + engine + config_infer.txt
+├── .mediamtx/                # auto-downloaded mediamtx binary
+└── output/                   # annotated mp4 outputs
+```
+
+---
+
+## Notes
+
+- `imgsz=1008` is the only validated resolution for the SAM3 ViT backbone.
+- All `gpu-id` properties in DeepStream must be `0`; use `CUDA_VISIBLE_DEVICES=N` to select the physical GPU.
+- SAM3.1 (`weights/sam3.1_multiplex.pt`) uses a different architecture and is not yet supported by `specialize.py`.
+
+---
+
+## Disclaimer
+
+This is a personal project. It is not affiliated with, endorsed by, or connected to any company or organization. All work here represents individual research and experimentation.
+
+---
+
+## License
+
+Derivative work of SAM3 by Meta. Distributed under the [SAM License](LICENSE).
