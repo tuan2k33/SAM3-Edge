@@ -8,10 +8,63 @@ Real-time open-vocabulary detection and instance segmentation on multi-camera RT
 
 ## Requirements
 
-- NVIDIA GPU, CUDA 13.0, TensorRT 10.x
-- DeepStream 9 + pyservicemaker
-- Python packages: `torch`, `transformers`, `onnx`, `opencv-python`
-- SAM3 checkpoint at `weights/sam3.pt`
+- NVIDIA GPU 50x series
+- DeepStream 9 + pyservicemaker, CUDA 13, TensorRT
+- SAM3 checkpoint at HF
+
+---
+
+## Updates
+
+<details open>
+<summary><strong>2026-08-10</strong></summary>
+
+- WxH other than 1008x1008 works now with conditions: W and H must be equal and must be 14-multiple. Smaller input size leads to less accurate bounding boxes (see /test, will investigate more about this).
+
+  | imgsz | latency | qps | quality |
+  |-------|---------|-----|---------|
+  | 1008  | 179ms   | 5.6 | clean |
+  | 504   | 55ms    | 18.2| clean |
+  | 420   | 47.5ms  | 20.9| clean |
+  | 350   | 41ms    | 24.0| clean |
+  | 280   | 19.3ms  | 51.8| clean at conf≥0.6 (default conf bumped 0.5→0.6, --pad bumped 0.05→0.10) |
+
+- `specialize.py` output folder renamed `sam3_{mode}_{classes}` → `sam3_{imgsz}_{mode}_{classes}`; `--mask 0/1` arg replaced by `--mode det/seg` (`config.txt`/`config_video.txt` field renamed `mask_mode` → `mode`, plus new `imgsz` field).
+
+</details>
+
+<details>
+<summary><strong>2026-08-06</strong></summary>
+
+- EfficientSAM3 works now.
+
+</details>
+
+<details>
+<summary><strong>2026-07-20</strong></summary>
+
+- Fixed detection score calculation: SAM3's final per-query score must be gated by the scene-level presence token (matching the HF `transformers` reference implementation).
+
+</details>
+
+<details>
+<summary><strong>2026-06-26</strong></summary>
+
+- Dynamic batch works now.
+
+</details>
+
+<details>
+<summary><strong>2026-06-25</strong></summary>
+
+- Initial commit and first update to the repo.
+
+</details>
+
+## Notes
+
+- All `gpu-id` properties in DeepStream must be `0`; use `CUDA_VISIBLE_DEVICES=N` to select the physical GPU.
+- SAM3.1 (`weights/sam3.1_multiplex.pt`) uses a different architecture and is not yet supported by `specialize.py`.
 
 ---
 
@@ -27,7 +80,8 @@ urls =
 
 [model]
 classes = adult, child, phone
-mask_mode = 1
+mode = seg
+imgsz = 1008
 
 [pipeline]
 width = 1920
@@ -40,7 +94,8 @@ run_seconds = 60
 |-------|-------------|
 | `urls` | RTSP sources, one per line (any number) |
 | `classes` | Comma-separated class names to detect |
-| `mask_mode` | `0` = detection only · `1` = detection + instance mask |
+| `mode` | `det` = detection only · `seg` = detection + instance mask (default) |
+| `imgsz` | SAM3 input size, must be a 14-multiple, square; default `1008` |
 | `width` / `height` | Pipeline resolution (all sources scaled to this) |
 | `infer_interval` | Run inference every N+1 frames; tracker fills the rest |
 | `run_seconds` | Stop after N seconds; `0` or omit = run until Ctrl+C |
@@ -58,7 +113,7 @@ run_seconds = 60
 
 To force re-export after changing classes:
 ```bash
-rm -rf sam3_1_adult_child_phone/
+rm -rf sam3_1008_seg_adult_child_phone/
 ./run.sh
 ```
 
@@ -71,7 +126,8 @@ rm -rf sam3_1_adult_child_phone/
 ```ini
 [model]
 classes = adult, child, phone
-mask_mode = 1
+mode = seg
+imgsz = 1008
 
 [pipeline]
 width = 1920
@@ -98,7 +154,7 @@ Internally this:
 4. Runs `ds9_rtsp.py` pointed at `localhost:8554/live`
 5. Saves output to `output/vis_{mode}_{classes}_{video_stem}.mp4`
 
-Make sure the engine exists first — run `./run.sh` or `specialize.py` once with the same classes/mask_mode as in `config_video.txt`.
+Make sure the engine exists first — run `./run.sh` or `specialize.py` once with the same classes/mode/imgsz as in `config_video.txt`.
 
 ---
 
@@ -108,8 +164,8 @@ Make sure the engine exists first — run `./run.sh` or `specialize.py` once wit
 
 ```bash
 CUDA_VISIBLE_DEVICES=1 python3 specialize.py \
-    --classes adult child phone --mask 1 --device cuda
-# → sam3_1_adult_child_phone/sam3.onnx + sam3.engine + config_infer.txt + labels.txt
+    --classes adult child phone --mode seg --imgsz 1008 --device cuda
+# → sam3_1008_seg_adult_child_phone/sam3.onnx + sam3.engine + config_infer.txt + labels.txt
 ```
 
 Add `--skip-trt` to stop after ONNX export.
@@ -137,8 +193,8 @@ g++ -shared -fPIC -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
 specialize.py  (run once per class set)
   SAM3 ViT backbone + FPN + DETR decoder
     └─ text class embeddings baked as ONNX constants
-    └─ mask head output: 36×36 fp16 per object  (mask_mode=1)
-  → sam3_{mode}_{classes}/sam3.engine  (TRT FP16)
+    └─ mask head output: 36×36 fp16 per object  (mode=seg)
+  → sam3_{imgsz}_{mode}_{classes}/sam3.engine  (TRT FP16)
 
 ds9_rtsp.py  (runtime — live cameras or via ds9_video.py)
   N× nvurisrcbin (RTSP)
@@ -166,18 +222,10 @@ sam3-deploy/
 ├── config_video.txt          # model/pipeline settings for video inference
 ├── config.txt                # sources + settings for live cameras
 ├── weights/                  # sam3.pt
-├── sam3_{mode}_{classes}/    # generated: onnx + engine + config_infer.txt
+├── sam3_{imgsz}_{mode}_{classes}/  # generated: onnx + engine + config_infer.txt
 ├── .mediamtx/                # auto-downloaded mediamtx binary
 └── output/                   # annotated mp4 outputs
 ```
-
----
-
-## Notes
-
-- `imgsz=1008` is the only validated resolution for the SAM3 ViT backbone.
-- All `gpu-id` properties in DeepStream must be `0`; use `CUDA_VISIBLE_DEVICES=N` to select the physical GPU.
-- SAM3.1 (`weights/sam3.1_multiplex.pt`) uses a different architecture and is not yet supported by `specialize.py`.
 
 ---
 
