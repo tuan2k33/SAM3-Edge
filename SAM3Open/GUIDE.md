@@ -30,7 +30,7 @@ infer_interval = 5
 run_seconds = 60
 ```
 
-Each camera gets **one free-text prompt** — never requires re-exporting, and up to `MAX_SOURCES=4` cameras (`sam3open_text.py`, matching `vision_decoder.engine`'s max batch; rebuild the engine with a bigger `--max-batch` to raise this).
+Each camera gets a **comma-separated class list** (`prompt = car, truck`) of up to `K_MAX=5` classes (`export.py --k-max`, must match `sam3open_text.K_MAX`) — changing prompts never requires re-exporting. Up to `MAX_SOURCES=4` cameras (`sam3open_text.py`, matching `vision_decoder.engine`'s max batch; rebuild the engine with a bigger `--max-batch` to raise this). Unused class slots still cost decoder time.
 
 > `config.txt` contains RTSP credentials — it is in `.gitignore` and never committed.
 
@@ -61,7 +61,7 @@ python3 ../export.py --imgsz 1008
 
 ```bash
 g++ -shared -fPIC -O2 -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
-    -I/opt/nvidia/deepstream/deepstream/sources/includes \
+    -I/opt/nvidia/deepstream/deepstream/includes \
     -I/usr/local/cuda-13.2/targets/x86_64-linux/include -std=c++14
 ```
 
@@ -70,7 +70,9 @@ g++ -shared -fPIC -O2 -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
 ## Note on ONNX/engine resolution
 
 Both the ONNX graphs and the TRT engines have `imgsz` (H and W) hardcoded at
-1008x1008 — only `batch` is a dynamic axis. This isn't just a build-time
+export time (default 1008x1008; `export.py --imgsz 420` gives a much lighter
+model, output in `weight/sam3_420_open/`) — only `batch` is a dynamic axis.
+`ds9_rtsp.py` reads the matching size from `config.txt` `[model] imgsz`. This isn't just a build-time
 engine-profile choice: `_VisionEncoder.__init__` (imported from
 `SAM3Fixed/export.py`) rebuilds each ViT layer's `rotary_emb` and re-tiles the
 absolute position embedding for a specific `Hp,Wp` grid *at trace time* (not

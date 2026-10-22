@@ -26,3 +26,8 @@ build/
 .vscode/
 .idea/
 *.swp
+.env
+.venv
+
+# pipeline output videos
+output/
