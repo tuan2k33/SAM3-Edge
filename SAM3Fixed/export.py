@@ -35,37 +35,15 @@ from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, Sam3ViTRotaryEmbedding
 
 
-# ── Fix for the _get_coords bug ────────────────────────────────────────────
-#
-# Sam3DetrDecoder._get_coords (original, in transformers) generates a
-# coordinate grid arange(0,height)/height -> range [0, (height-1)/height],
-# NEVER reaching 1.0. This grid feeds _get_rpb_matrix (relative position bias
-# for the decoder's cross-attention, used at EVERY layer) -> the decoder
-# learns to regress boxes that undershoot toward the far corner (x2,y2), by a
-# fraction proportional to 1/Hp -- more pronounced the smaller imgsz gets.
-#
-# Fix: divide by (height-1)/(width-1) instead of height/width, so the grid
-# would reach 1.0 -- capped below 1.0 instead (see below), not a full 1.0.
-#
-# Why capped and not a full 1.0: the checkpoint was never retrained against
-# a corrected grid, so pushing the max all the way to 1.0 is a bigger
-# train/inference distribution shift than the network was calibrated for --
-# a full 1.0 cap measured worst on every imgsz tested (verified against a
-# groundtruth proxy across a 71-point sweep, imgsz 420-1400 step 14; see
-# SAM3-Edge/SAM3_test/GETCOORDS_INVESTIGATION.md for the full
-# writeup, sweep data, and everything else that was tried and rejected:
-# cap=0.98, patch-center convention, /(H-0.9), post-hoc pixel shifts).
-# cap=0.987654321 measured the best mean box-coordinate error against that
-# proxy, beating both a full 1.0 cap and cap=0.99 on 3 of 4 spot-check
-# sizes. _clamp_boxes() below (Sam3Wrapper.forward()) is kept as a final
-# safety net regardless, since even this cap can push an already-near-edge
-# box slightly past the frame.
-_COORDS_CAP = 0.987654321
+# ── Fixes for running at imgsz != 1008 ─────────────────────────────────────
+# Applied at import, no-ops at H = 72. Evidence: test/BOX_SHRINK_INVESTIGATION.md
+# Decoder grid ends at the trained 71/72 for any H. (A query-box scale was tried and is removed for now.)
+_TRAIN_GRID = 72                 # H at the checkpoint's training size (imgsz 1008 / patch 14)
 
 
 def _get_coords_denom_fix(self, height, width, dtype, device):
-    coords_h = torch.arange(0, height, device=device, dtype=dtype) / (height - 1) * _COORDS_CAP
-    coords_w = torch.arange(0, width, device=device, dtype=dtype) / (width - 1) * _COORDS_CAP
+    coords_h = (torch.arange(0, height, device=device, dtype=torch.float32) / (height - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
+    coords_w = (torch.arange(0, width, device=device, dtype=torch.float32) / (width - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
     return coords_h, coords_w
 
 
@@ -298,9 +276,7 @@ class Sam3Wrapper(nn.Module):
 
         N = self.num_classes
 
-        # Classes ride the batch axis: row b*N+i = image b x class i, so the
-        # DETR decoder runs once instead of once per class. The ViT backbone
-        # already ran once; only its outputs are repeated.
+        # classes ride the batch axis: row b*N+i = image b x class i
         fpn2    = fpn2.repeat_interleave(N, dim=0)
         fpn_pos = fpn_pos.repeat_interleave(N, dim=0)
         text_feat = self.text_feat_all.repeat(B, 1, 1)
@@ -321,18 +297,11 @@ class Sam3Wrapper(nn.Module):
         else:
             pred_boxes, pred_logits, presence = self.decoder(fpn2, fpn_pos, text_feat, text_mask)
 
-        # The _get_coords denom fix (module top) can push an
-        # already-near-edge box slightly outside the frame (e.g.
-        # x2=1.01) -- clip back into [0,1] before scaling to pixels.
+        # the grid fix can push edge boxes slightly past the frame
         pred_boxes = pred_boxes.clamp(0.0, 1.0)
 
         boxes_px = pred_boxes * self.scale
-        # SAM3's final detection score is the per-query score gated by a
-        # scene-level presence token (HF transformers documents:
-        #   final_scores = pred_logits.sigmoid() * presence_logits.sigmoid()).
-        # Without the presence gate, concepts that are ABSENT from the scene
-        # (e.g. "human face" on a vehicle windshield) are not suppressed and
-        # leak as high-confidence false positives.
+        # final score = query score gated by the scene-level presence token; without it absent concepts leak as false positives
         scores = (pred_logits.sigmoid() * presence.sigmoid()).unsqueeze(-1)
         Q = pred_boxes.shape[1]
         cls_id = (

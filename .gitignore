@@ -31,3 +31,7 @@ build/
 
 # pipeline output videos
 output/
+
+# downloaded test data
+test/data/
+test/coco_vis/
