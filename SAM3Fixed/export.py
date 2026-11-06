@@ -22,6 +22,7 @@ Usage:
 """
 
 import argparse
+import gc
 import math
 import os
 import subprocess
@@ -291,7 +292,7 @@ class Sam3Wrapper(nn.Module):
             protos = self._prototypes(fpn0, fpn1, enc_hidden)
             coeffs = self.mask_embedder(dec_queries)
             masks  = torch.einsum("bqk,bkhw->bqhw", coeffs, protos).sigmoid()
-            masks  = F.interpolate(masks, (36, 36), mode="bilinear", align_corners=False).half()
+            masks  = F.interpolate(masks, (36, 36), mode="bilinear", align_corners=False)
             Q = masks.shape[1]
             masks = masks.reshape(B, N * Q, *masks.shape[2:])  # class-major: query i -> class i // Q
         else:
@@ -309,7 +310,7 @@ class Sam3Wrapper(nn.Module):
             .repeat(B).view(B * N, 1, 1).expand(-1, Q, 1)
         )
         detections = torch.cat([boxes_px, scores, cls_id], dim=-1)
-        detections = detections.reshape(B, N * Q, 6).half()  # [B, N_cls*Q, 6] fp16
+        detections = detections.reshape(B, N * Q, 6)  # [B, N_cls*Q, 6]
 
         if self.with_mask:
             return detections, masks  # [B, N_cls*Q, Hm, Wm] fp16
@@ -362,12 +363,30 @@ def encode_concepts(model, processor, classes):
     return torch.cat(embeds, dim=0), torch.cat(masks, dim=0)
 
 
+def onnx_to_fp16(fp32_path, fp16_path):
+    """TensorRT 11 is strongly typed: the engine precision is the ONNX dtype, so convert the graph, input and output included
+    (fp16 pixel_values in, fp16 detections out). The converter runs without shape inference (it needs ~7 GB here)
+    and then leaves Cast(to=fp32) nodes inside the graph, patched below."""
+    import onnx
+    from onnx import TensorProto
+    from onnxconverter_common import float16
+    t0 = time.perf_counter()
+    m = onnx.load(fp32_path)
+    m = float16.convert_float_to_float16(m, keep_io_types=False, disable_shape_infer=True)
+    for nd in m.graph.node:
+        if nd.op_type == "Cast":
+            for a in nd.attribute:
+                if a.name == "to" and a.i == TensorProto.FLOAT:
+                    a.i = TensorProto.FLOAT16
+    onnx.save(m, fp16_path)
+    print(f"[FP16] {fp16_path}  ({os.path.getsize(fp16_path)/1e6:.0f} MB, {time.perf_counter()-t0:.0f}s)")
+
+
 def run_trtexec(onnx_path, engine_path, imgsz, min_batch, opt_batch, max_batch):
     cmd = [
         "trtexec",
         f"--onnx={onnx_path}",
         f"--saveEngine={engine_path}",
-        "--fp16",
         f"--minShapes=pixel_values:{min_batch}x3x{imgsz}x{imgsz}",
         f"--optShapes=pixel_values:{opt_batch}x3x{imgsz}x{imgsz}",
         f"--maxShapes=pixel_values:{max_batch}x3x{imgsz}x{imgsz}",
@@ -516,6 +535,10 @@ def specialize_and_export(
         )
     size_mb = os.path.getsize(output_path) / 1e6
     print(f"[Export] Saved: {output_path}  ({size_mb:.0f} MB)")
+    del wrapper, model, out
+    gc.collect()
+    torch.cuda.empty_cache()
+    onnx_to_fp16(output_path, output_path)
 
     engine_path = output_path.replace(".onnx", ".engine")
     if not skip_trt:
