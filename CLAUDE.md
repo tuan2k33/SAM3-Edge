@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Real-time open-vocabulary detection and instance segmentation on multi-camera RTSP streams using [SAM3](https://github.com/facebookresearch/sam3) and NVIDIA DeepStream 9. One export script (`export.py`) with three modes for getting a prompt into SAM3 -- `set-classes` (classes baked at export time), `open-text` (prompt supplied at runtime) and `prompt-free` (planned, not implemented) -- and a `deepstream/` folder with everything that runs the engines (pipelines, configs, the custom `nvinfer` plugin). Every engine outputs detections and masks. Generated engines go into `weight/` at the repo root.
+Real-time open-vocabulary detection and instance segmentation on multi-camera RTSP streams using [SAM3](https://github.com/facebookresearch/sam3) and NVIDIA DeepStream 9. One export script (`export.py`) with three modes for getting a prompt into SAM3 -- `set-classes` (classes baked at export time), `open-text` (prompt supplied at runtime) and `prompt-free` (class-less: the SAM3 tracker segments everything from a grid of points) -- and a `deepstream/` folder with everything that runs the engines (pipelines, configs, the custom `nvinfer` plugin). Every engine outputs detections and masks. Generated engines go into `weight/` at the repo root.
 
 ## Setup
 
@@ -22,6 +22,8 @@ Always run and test in FP16 — TensorRT engines and PyTorch tests/benchmarks al
 
 TensorRT 11 is strongly typed: `trtexec` has no `--fp16`, the engine precision is the dtype in the ONNX. `export.py` exports the FP32 graph (sdpa) and converts it with `onnx_to_fp16` (onnxconverter-common, input and output become fp16 too; no shape inference because it needs ~7 GB RAM, so leftover `Cast(to=fp32)` nodes are patched there), for the `set-classes` engine and for both `open-text` engines (`sam3open_text.py` and the plugin read fp16 text features). Engine `person` @420: 100/106 boxes, IoU 0.829, ~76 ms/frame, same accuracy as the old `--fp16` engines. Exporting a `.half()` model with `attn_implementation="eager"` also works (~69 ms) but sdpa's ONNX symbolic breaks an fp16 graph (fp32 mask constants).
 
+`run_trtexec` passes `--timingCacheFile=weight/timing.cache` (unless `--trt-args` sets its own): a rebuild reuses the tactics timed before (the ViT part of a build went 110 s -> 42 s), delete the file after a TensorRT or driver change.
+
 Set `HF_HUB_OFFLINE=1` when exporting from the local HF cache: the `[Load]` step drops from 20-36 min to ~15 s. The machine has 7 GB RAM; the export process can be OOM-killed while `trtexec` runs (the child keeps going, check `sam3.engine`).
 
 ## Common commands
@@ -30,7 +32,7 @@ Export an engine (every mode writes detections and masks; the imgsz 71/72 grid f
 ```bash
 python3 export.py --mode set-classes --classes truck car --imgsz 420   # classes baked -> weight/sam3_420_set-classes_truck_car/
 python3 export.py --mode open-text --imgsz 420 --k-max 5               # prompt at runtime -> weight/sam3_420_open-text/ (once, ever)
-python3 export.py --mode prompt-free                                   # planned: raises NotImplementedError
+python3 export.py --mode prompt-free --imgsz 420                       # class-less: tracker masks from a grid of points, batch 1
 ```
 
 Run a DeepStream pipeline (DeepStream is not installed on the dev machine: these were not run after the move into `deepstream/`):
@@ -49,6 +51,12 @@ The parser logic has a unit test that needs no DeepStream (a fake header stands 
 
 There is no automated test suite. Refactors of `export.py` are checked by comparing the PyTorch forward of the old and new code on the same weights (bit-identical), then `test/golden.py check` on a rebuilt engine (see Engine contract). The pipeline scripts in `deepstream/` are the verification path for the DeepStream side (real or fake-RTSP sources, check the detections/output video).
 
+Prompt-free: run an engine on one image and measure COCO recall (the post-process is `test/infer_prompt_free.py: postprocess`):
+```bash
+python3 test/infer_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 test/bus.jpg out.jpg [--min-area 0.003] [--max-area 1.0]
+cd test && python3 eval_prompt_free.py ../weight/sam3_420_prompt-free/sam3.engine 420 200   # needs data/coco (images.cocodataset.org)
+```
+
 Per-stage throughput (decode fps, text encoder, vision decoder, baked engine), from the repo root:
 ```bash
 python3 bench_stages.py --imgsz 420 --batch 1 2 4
@@ -58,7 +66,7 @@ python3 bench_stages.py --imgsz 420 --batch 1 2 4
 
 ### One export script, a deepstream/ folder, one shared weight/ folder
 
-`export.py` builds every engine and holds the SAM3 modules it traces (vision encoder, DETR encoder/decoder) and applies the imgsz != 1008 grid fix at import, so the fix holds for every mode. `deepstream/` holds everything that runs the engines: the two pipelines (`ds9_set_classes.py`, `ds9_open_text.py`), `spec_cache.py`, `sam3open_text.py`, the configs (`config_set_classes.txt`, `config_open_text.txt`, `config_tracker_NvSORT_i5.yml`), the guides and the custom `nvinfer` plugin (`nvdsparsebbox_sam3.cpp` → `libnvdsinfer_sam3.so`, one for every mode). Generated engines go into `weight/` at the repo root: `weight/sam3_{imgsz}_set-classes_{classes}/` and `weight/sam3_{imgsz}_open-text/`.
+`export.py` builds every engine and holds the SAM3 modules it traces (vision encoder, DETR encoder/decoder) and applies the imgsz != 1008 grid fix at import, so the fix holds for every mode. `deepstream/` holds everything that runs the engines: the two pipelines (`ds9_set_classes.py`, `ds9_open_text.py`), `spec_cache.py`, `sam3open_text.py`, the configs (`config_set_classes.txt`, `config_open_text.txt`, `config_tracker_NvSORT_i5.yml`), the guides and the custom `nvinfer` plugin (`nvdsparsebbox_sam3.cpp` → `libnvdsinfer_sam3.so`, one for every mode). Generated engines go into `weight/` at the repo root: `weight/sam3_{imgsz}_set-classes_{classes}/`, `weight/sam3_{imgsz}_open-text/` and `weight/sam3_{imgsz}_prompt-free/` (plus `weight/timing.cache`).
 
 ### Three ways to give SAM3 a prompt
 
@@ -66,11 +74,16 @@ python3 bench_stages.py --imgsz 420 --batch 1 2 4
 
 **`--mode open-text`** — open-vocabulary: the prompt is encoded into a tensor at runtime instead of being baked in (a separate `text_encoder.engine` + `vision_decoder.engine`, built once, never re-exported). `deepstream/ds9_open_text.py` is a real, working camera pipeline: each camera gets a comma-separated class list (`prompt = car, truck`, up to `K_MAX=5` classes — baked into the engine by `export.py --k-max`, must match `sam3open_text.K_MAX`), and up to `MAX_SOURCES=4` cameras (matching the engine's max profile batch — `sam3open_text.py`) are scored in the SAME `nvinfer` forward pass, each against its own classes. Each class gets its own text embedding (slot k of the camera's row); the ViT runs once per image, the K_MAX slots ride the batch axis through the DETR decoder (decoder cost is paid for all K_MAX slots of every camera, used or not; unused slots have an all-False `text_mask` and score 0).
 
-**`--mode prompt-free`** — not implemented yet: the idea is a grid of points (one per ViT patch) through the SAM3 tracker (`tracker_model` / `tracker_neck` in the `facebook/sam3` checkpoint, which `Sam3Model` drops; `Sam3TrackerModel` has them), filtered by the tracker's IoU and object scores. The `export.py` mode exists so the three share one CLI.
+**`--mode prompt-free`** — no text and no class: a grid of points (`--grid-stride`, 2 -> one per 2x2 patches, 225 points at 420) goes through the SAM3 tracker (`tracker_model` / `tracker_neck` in the `facebook/sam3` checkpoint, which `Sam3Model` drops; `Sam3TrackerModel.from_pretrained` loads them with the renames built in, ViT included). Like SAM2's automatic mask generator it returns every region it can segment, objects and stuff (road, wall, grass) alike, and nothing says which is which. One engine `sam3.engine`, batch 1 (static); the ViT is the detector's, the neck/prompt encoder/mask decoder are the tracker's (~12M). The prompt embeddings of the fixed points are constants; per point the best of the 3 masks is kept; box = the extent of its mask, score = the tracker's predicted IoU, cls_id 0. 121 ms at batch 1 at imgsz 420 on the 3050 Ti (set-classes: 84 ms). Not wired to DeepStream; no golden.
+
+The output is raw: post-process it on the host (`test/infer_prompt_free.py: postprocess`, defaults min mask area 0.3% of the frame, NMS by mask IoU 0.5 with the largest mask first, drop masks >= 90% inside a kept one, optional `--max-area`). Do not filter on score: the predicted IoU ranks parts above whole objects (person recall 0.60 -> 0.07 at score >= 0.7) and the object score is always >> 0 (no memory). Measured with `test/eval_prompt_free.py` (COCO val2017, recall = best mask IoU per ground-truth instance, class-less):
+- the shipped engine (420, 225 points, best of 3 masks, 36x36 masks): recall@0.5 0.31 before the post-process, 0.27 after (27 masks per image); person 0.15, medium objects (1-10% of the frame) 0.50, small (<1%) 0.13.
+- an eager PyTorch study (30 images, not what the engine does): keeping all 3 masks per point lifts the ceiling at 420 from 0.34 to 0.51, a denser grid (32x32) to 0.66, and imgsz 700 with a 24x24 grid and all 3 masks gives 0.62 (person 0.78, medium 0.95) after NMS + containment + min area 0.1%. Imgsz helps more than grid density. Making the engine match that needs `export.py` to keep all 3 masks per point (N = 3P) and a build at 700 (not built; VRAM for 576 points at once on 4 GB is a risk).
+- Size filters alone do not remove the background (hundreds of mid-size patches); dropping masks >30% of the frame removes whole large objects and leaves their fragments. On a static camera (`pedestrians.mp4`) keeping only masks that overlap motion (median background) leaves ~7 masks per frame instead of ~110, but then plain background subtraction does most of the job.
 
 ### Engine contract (what a refactor must not change)
 
-Every mode (set-classes, open-text and the planned prompt-free) keeps the same I/O so the DeepStream side and the Python runtimes do not care which one built the engine:
+Every mode (set-classes, open-text and prompt-free) keeps the same I/O so the DeepStream side and the Python runtimes do not care which one built the engine:
 
 - **Input** `pixel_values` fp16 `[B,3,S,S]`, RGB, resized straight to S x S (no letterbox), `(x - 127.5) / 127.5` (nvinfer: `net-scale-factor=1/127.5`, `offsets=127.5`). S is square and a multiple of 14.
 - **Output** `detections` fp16 `[B,N,6]` = `x1 y1 x2 y2 score cls_id`, in pixels of the S x S input (the parser rescales). N = classes x 200 (set-classes) or K_MAX x 200 (open-text); `cls_id = i // 200` is the class slot. Boxes are clamped to the frame.
@@ -117,6 +130,7 @@ Research scripts, not part of the pipelines; all run PyTorch eager FP16 on coco1
 - Box shrink: `BOX_SHRINK_INVESTIGATION.md` (final fix + ground-truth evidence; read before touching the `_get_coords` patch), `collect_box_pairs.py` (`--variants` selects decoder/encoder patches incl. `sineq`, `wbias_*` bias edits; `--checkpoint` takes a local dir such as `weight/hf_sam3.1`), `analyze_box_pairs.py`, `eval_engine_person.py`, raw output in `results_pairs*/`, `compare_bus.py` / `infer_engine_bus.py` (before/after images on `bus.jpg`).
 - Sub-block pruning: `PRUNING_SUMMARY.md` only (scripts removed). Conclusion: ~24/106 sub-blocks can be zeroed with no loss, but the speedup is only 9-15% vs 2.9x from imgsz 1008 -> 420, so it is not shipped and not being pursued.
 - `golden.py` + `golden/`: saved detections of the `person` @420 engine for refactor checks (see Engine contract).
+- Prompt-free: `infer_prompt_free.py` (`Engine`, `postprocess`, draw one image) and `eval_prompt_free.py` (recall on COCO val2017, before and after the post-process). `generic_prompts.py` showed that class-agnostic text prompts ("object", "thing", ...) do not work with the detector (best: recall 0.21-0.42 vs 0.90 when the prompt is the true class names, `generic_prompts.log`), which is why prompt-free uses the tracker.
 - Other probes: `floor_imgsz.py`, `grid_shapes.py`, `tiny_imgsz.py` (non-multiple-of-14 and tiny imgsz), `generic_prompts.py`, `query_text_space.py`.
 
 ### DeepStream pipeline gotchas (measured on this hardware — RTX 50-series, driver 610.x, DS 9.1)
