@@ -15,7 +15,7 @@ __pycache__/
 *.pyc
 
 # datasets and rendered results
-test/data/
+test/data
 research/coco_vis/
 
 # local
@@ -24,3 +24,4 @@ research/coco_vis/
 .vscode/
 .idea/
 *.swp
+/data

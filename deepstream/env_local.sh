@@ -1,5 +1,5 @@
 # source deepstream/env_local.sh   -- DeepStream 9.2 unpacked without sudo and rebuilt for TensorRT 11 + the project's Python (deepstream/trt11/setup.sh)
-B=${SAM3_DS_HOME:-$HOME/.dev/SAM3-Edge-deepstream}
+B=${SAM3_DS_HOME:-$HOME/.dev/deepstream}
 export DS_ROOT=$B/opt/nvidia/deepstream/deepstream-9.2
 # $B/shim: libv4l2.so.0 -> NVIDIA's libnvv4l2.so (install.sh swaps the system one as root; the nvv4l2 decoder/encoder go through it), and
 # libnvinfer.so.10 -> the system libnvinfer.so.11 for the closed libraries that only name it (the tracker)

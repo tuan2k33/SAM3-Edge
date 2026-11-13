@@ -49,7 +49,7 @@ python3 export.py --mode prompt-free --imgsz 420                       # class-l
 
 DeepStream, on the dev machine (`docs/NOTES.md` section 3 explains every step of the setup):
 ```bash
-bash deepstream/trt11/setup.sh                                  # once, no sudo: DeepStream 9.2 in ~/.dev/SAM3-Edge-deepstream, rebuilt for TensorRT 11 + .venv, plus the SAM3 plugin
+bash deepstream/trt11/setup.sh                                  # once, no sudo: DeepStream 9.2 in ~/.dev/deepstream, rebuilt for TensorRT 11 + .venv, plus the SAM3 plugin
 source deepstream/env_local.sh
 cd deepstream && ../.venv/bin/python ds9_set_classes.py         # reads config_set_classes.txt ($DS_CONFIG overrides); edit the config live to hot-swap prompts
 cd deepstream && ../.venv/bin/python ds9_open_text.py           # reads config_open_text.txt

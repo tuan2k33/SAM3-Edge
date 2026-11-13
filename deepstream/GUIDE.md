@@ -11,7 +11,7 @@ Two pipelines, one per prompt mode. Both read RTSP (or `file://`) sources, run o
 
 ## 1. Environment
 
-**This repo's setup: DeepStream 9.2 with TensorRT 11.4 and Python 3.14, no sudo.** DeepStream 9.2 is released for TensorRT 10.16 and Python 3.12; `trt11/setup.sh` unpacks it into `~/.dev/SAM3-Edge-deepstream`, rebuilds the two libraries and the Python binding that depend on those versions, and builds the SAM3 plugin. Why each step is needed: [docs/NOTES.md](../docs/NOTES.md), section 3.
+**This repo's setup: DeepStream 9.2 with TensorRT 11.4 and Python 3.14, no sudo.** DeepStream 9.2 is released for TensorRT 10.16 and Python 3.12; `trt11/setup.sh` unpacks it into `~/.dev/deepstream`, rebuilds the two libraries and the Python binding that depend on those versions, and builds the SAM3 plugin. Why each step is needed: [docs/NOTES.md](../docs/NOTES.md), section 3.
 
 ```bash
 bash deepstream/trt11/setup.sh        # once, from the repo root; about a minute after the 1.4 GB download

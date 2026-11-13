@@ -3,7 +3,7 @@
 # What it does, and why each step is needed: docs/NOTES.md, section 3.   Run from the repo root:  bash deepstream/trt11/setup.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-B=${SAM3_DS_HOME:-$HOME/.dev/SAM3-Edge-deepstream}
+B=${SAM3_DS_HOME:-$HOME/.dev/deepstream}
 D=$B/opt/nvidia/deepstream/deepstream-9.2
 PY=$ROOT/.venv/bin/python
 CUDA_VER=${CUDA_VER:-$(basename "$(readlink -f /usr/local/cuda)" | sed 's/cuda-//')}

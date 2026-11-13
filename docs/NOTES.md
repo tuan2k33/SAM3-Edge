@@ -56,7 +56,7 @@ Step by step:
 5. **A segfault at start:** after step 4 the pipeline died when `nvinfer` started. There was no `gdb`; `apt-get download gdb` needs no root, `dpkg -x` unpacks it, `LD_LIBRARY_PATH` runs it. The backtrace: `initLibNvInferPlugins` jumping to address `0x49d`, a virtual call on an object with the wrong layout. The object was `gTrtLogger`, defined (`nm -D`) in `libnvds_inferlogger.so`, still the TensorRT 10 build. Rebuilding that library fixed it. (A hand-written SIGSEGV handler printed nothing because the crash was in a GStreamer thread: the real debugger was faster than guessing.)
 6. **`pyservicemaker` for Python 3.14:** pybind11 2 does not support 3.14 and pybind11 3 refuses `keep_alive` on `def_property_readonly`. `patch_pyservicemaker.py` turns the three getters into `py::cpp_function`, as the error message asks. One `g++` command builds the binding, the package is copied into `.venv`.
 
-Everything lives in `~/.dev/SAM3-Edge-deepstream` (1.8 GB) plus the `pyservicemaker` package in `.venv`; the two stock libraries are kept next to the new ones as `*.trt10`. The pipelines use the ordinary engines in `weight/`.
+Everything lives in `~/.dev/deepstream` (1.8 GB) plus the `pyservicemaker` package in `.venv`; the two stock libraries are kept next to the new ones as `*.trt10`. The pipelines use the ordinary engines in `weight/`.
 
 Run on 2026-11-12 (imgsz 420, interval 5 + NvSORT, two sources from `test/data/pedestrians.mp4`):
 
