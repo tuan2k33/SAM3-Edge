@@ -93,7 +93,7 @@ for e in a.engines:
         for k, row in enumerate(res[e][name]):
             if row[4] < T: continue
             best = max(((golden.iou(row, q), q[4]) for q in ref[name]), default=(0.0, 0.0))
-            if best[0] >= 0.5 and best[1] >= T: continue                      # the reference had it too
+            if best[0] >= 0.5 and best[1] >= T: continue
             if (name, k) in tp_ids: real += 1
             elif best[0] >= 0.5: promoted += 1
             elif not in_crowd(row, CROWD[name]): invented += 1

@@ -15,7 +15,7 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
-EXPORT = os.path.join(_ROOT, "export.py")  # at the repo root; engines go into the shared weight/ folder next to it
+EXPORT = os.path.join(_ROOT, "export.py")
 WEIGHT_DIR = os.path.join(_ROOT, "weight")
 
 
@@ -33,7 +33,7 @@ def union_classes(camera_prompts):
     for classes in camera_prompts.values():
         for c in (classes or ["object"]):
             seen.add(c.strip())
-    union_sorted = sorted(seen)  # stable order, independent of camera declaration order
+    union_sorted = sorted(seen)
 
     cam_to_cls_ids = {}
     for cam_id, classes in camera_prompts.items():
@@ -74,7 +74,6 @@ def ensure_spec(union_classes_sorted, imgsz=1008, device="cuda"):
 
 
 if __name__ == "__main__":
-    # example: 4 cams -- {truck}, {person}, {dog,person}, {} (-> object)
     camera_prompts = {
         0: ["truck"],
         1: ["person"],

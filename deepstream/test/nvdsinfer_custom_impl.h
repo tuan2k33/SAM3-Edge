@@ -1,5 +1,3 @@
-// Just enough of DeepStream's nvdsinfer_custom_impl.h to compile and unit-test nvdsparsebbox_sam3.cpp without DeepStream (build with -I this directory).
-// Never use it for the real plugin: that needs DeepStream's own headers.
 #pragma once
 #include <vector>
 

@@ -32,7 +32,7 @@ _ROOT = os.path.dirname(_HERE)
 WEIGHT_DIR = os.path.join(_ROOT, "weight")
 
 MAX_SOURCES = 4
-K_MAX = 5  # class slots per camera; must match vision_decoder.engine (export.py --k-max)
+K_MAX = 5
 CTX_LEN = 32
 FEAT_DIM = 256
 
@@ -43,7 +43,7 @@ def open_dir_for(imgsz):
 
 SNAPSHOT_FEATURES = "/dev/shm/sam3open_text_features.bin"
 SNAPSHOT_MASK = "/dev/shm/sam3open_text_mask.bin"
-SNAPSHOT_META = "/dev/shm/sam3open_text_meta.txt"  # "MAX_SOURCES K_MAX": file row stride for the C++ reader
+SNAPSHOT_META = "/dev/shm/sam3open_text_meta.txt"
 
 
 class TextEncoder:
@@ -55,7 +55,7 @@ class TextEncoder:
         logger = trt.Logger(trt.Logger.ERROR)
         self.engine = trt.Runtime(logger).deserialize_cuda_engine(open(engine_path, "rb").read())
         self.ctx = self.engine.create_execution_context()
-        self._cache = {}  # prompt string -> (text_features[32,256] f16, text_mask[32] u8)
+        self._cache = {}
 
     def encode(self, prompt: str):
         """Returns (text_features[32,256] float16, text_mask[32] uint8) numpy arrays."""

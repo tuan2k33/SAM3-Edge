@@ -9,8 +9,6 @@ import glob, os, sys, zipfile
 import cv2, numpy as np, tensorrt as trt, torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Rebuilding the same ONNX shuffles fp16 tactics: golden boxes (score >= 0.5) then keep IoU >= 0.82, drift <= 0.17, median IoU 0.996, p95 drift 0.019.
-# A box is lost below IOU_MIN / above SCORE_TOL; the aggregates catch a broad drift.
 THR_KEEP, THR_MUST, IOU_MIN, SCORE_TOL, IOU_MEDIAN, DRIFT_P95 = 0.3, 0.5, 0.7, 0.25, 0.98, 0.05
 VAL2017 = os.environ.get("VAL2017_ZIP", "/mnt/c/Dev/projects/ModelEdge/Detector/data/coco/val2017.zip")
 N_VAL = 60
@@ -32,8 +30,8 @@ def run(engine, S, loaders):
     eng = trt.Runtime(trt.Logger(trt.Logger.ERROR)).deserialize_cuda_engine(open(engine, "rb").read())
     ctx = eng.create_execution_context()
     ctx.set_input_shape("pixel_values", (1, 3, S, S))
-    outs = [n for n in (eng.get_tensor_name(i) for i in range(eng.num_io_tensors)) if eng.get_tensor_mode(n) == trt.TensorIOMode.OUTPUT]  # detections (+ masks)
-    in_dt = torch.float16 if eng.get_tensor_dtype("pixel_values") == trt.float16 else torch.float32  # engines exported before 2026-11-12 take fp16
+    outs = [n for n in (eng.get_tensor_name(i) for i in range(eng.num_io_tensors)) if eng.get_tensor_mode(n) == trt.TensorIOMode.OUTPUT]
+    in_dt = torch.float16 if eng.get_tensor_dtype("pixel_values") == trt.float16 else torch.float32
     res = {}
     for name, load in loaders.items():
         x = (cv2.cvtColor(cv2.resize(load(), (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5

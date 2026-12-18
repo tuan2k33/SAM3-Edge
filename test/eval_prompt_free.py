@@ -15,7 +15,7 @@ run = Engine(engine, S)
 
 def polygons(a, im):
     m = np.zeros((S, S), np.uint8)
-    for poly in a["segmentation"]:  # non-crowd instances are polygon lists, in image pixels
+    for poly in a["segmentation"]:
         cv2.fillPoly(m, [(np.array(poly).reshape(-1, 2) * [S / im["width"], S / im["height"]]).round().astype(np.int32)], 1)
     return m
 
@@ -26,13 +26,12 @@ imgs = sorted(ann["images"], key=lambda i: i["id"])[:N]
 by_img = defaultdict(list)
 for a in ann["annotations"]: by_img[a["image_id"]].append(a)
 z = zipfile.ZipFile(f"{COCO}/val2017.zip")
-rows, counts = [], []  # (category, area fraction, best IoU all points / after post-process)
+rows, counts = [], []
 for im in imgs:
     gts = [a for a in by_img[im["id"]] if not a["iscrowd"] and a["area"] > 0]
     if not gts: continue
     det, mk = run(cv2.imdecode(np.frombuffer(z.read("val2017/" + im["file_name"]), np.uint8), cv2.IMREAD_COLOR))
-    # pixel counts pass 65504 (a mask over 37% of a 420 frame): fp16 sums overflowed and large objects counted as missed
-    P = torch.cat([(F.interpolate(c[:, None], size=(S, S), mode="bilinear")[:, 0] > 0.5).flatten(1) for c in mk.split(64)])   # bool [N, S*S]
+    P = torch.cat([(F.interpolate(c[:, None], size=(S, S), mode="bilinear")[:, 0] > 0.5).flatten(1) for c in mk.split(64)])
     g = (torch.from_numpy(np.stack([polygons(a, im) for a in gts])).cuda() > 0).flatten(1).float()
     inter = torch.cat([g @ c.float().T for c in P.split(64)], 1)
     iou = inter / (g.sum(1, keepdim=True) + P.sum(1)[None] - inter + 1e-6)

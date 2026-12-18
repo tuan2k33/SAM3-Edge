@@ -38,21 +38,14 @@ from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, Sam3SinePosi
 
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-Q = 200          # object queries per class slot
-CTX_LEN = 32     # SAM3 text tokenizer context length
-MASK_SIZE = 36   # masks are interpolated down to MASK_SIZE x MASK_SIZE
-PATCH = 14       # ViT patch size: imgsz is trimmed down to a multiple of it
+Q = 200
+CTX_LEN = 32
+MASK_SIZE = 36
+PATCH = 14
 
 
-# ── Fixes for running at imgsz != 1008 ─────────────────────────────────────
-# The checkpoint was trained at 1008 only: a 72 x 72 grid of feature cells (_TRAIN_GRID). Both fixes put the decoder back into that
-# geometry, both are the identity at H = 72, both are applied at import. Evidence: research/BOX_SHRINK.md, docs/NOTES.md section 7.
-#  1. Grid: the decoder's cell coordinates end at the trained 71/72 for any H (keeps the box centred).
-#  2. Size: the decoder learned that a box of normalized width w covers w * 72 cells. At grid H it covers w * H cells, so the size the
-#     query is told (the w, h part of its sine embedding) is given in cells / 72: w * H/72. Without it boxes come out about 10% narrow
-#     at 420. Only w and h: the centre plays no part (step 12), and mis-scaling the size by 72/H at 1008 reproduces the shrink (step 13).
-_TRAIN_GRID = 72                 # H at the checkpoint's training size (imgsz 1008 / patch 14)
-BOX_SIZE_FIX = True              # research scripts switch fix 2 off to test their own variants
+_TRAIN_GRID = 72
+BOX_SIZE_FIX = True
 
 
 def _get_coords_denom_fix(self, height, width, dtype, device):
@@ -73,7 +66,7 @@ def _decoder_forward_size_fix(self, *args, **kwargs):
 def _encode_boxes_in_cells(self, boxes):
     cells = getattr(self, "cells", None)
     if cells:
-        boxes = boxes * boxes.new_tensor([1.0, 1.0, cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID])   # (cx, cy, w, h)
+        boxes = boxes * boxes.new_tensor([1.0, 1.0, cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID])
     return _encode_boxes(self, boxes)
 
 
@@ -82,10 +75,6 @@ Sam3DetrDecoder.forward = _decoder_forward_size_fix
 Sam3SinePositionEmbedding.encode_boxes = _encode_boxes_in_cells
 
 
-# ── ViT sub-blocks left out by --prune ─────────────────────────────────────
-# Ranked by research/prune_search.py at imgsz 420, measured as real engines (docs/NOTES.md section 8): 20% faster at 420 and 700.
-# COCO val2017, person: at 420 AP@0.5 0.653 -> 0.623, the same object loses 0.07 of score on average; at 700 AP 0.832 -> 0.823, -0.04.
-# No object disappears. DETR encoder/decoder blocks were tried and rejected.
 PRUNE_VIT = (("mlp", 27), ("mlp", 26), ("attention", 24), ("attention", 22), ("mlp", 25), ("mlp", 20), ("mlp", 19), ("mlp", 31), ("attention", 26), ("attention", 25),
              ("mlp", 24), ("mlp", 30), ("attention", 28), ("attention", 23), ("attention", 29), ("mlp", 29))
 
@@ -95,14 +84,12 @@ class Zero(nn.Module):
 
     def __init__(self, pair):
         super().__init__()
-        self.pair = pair   # attention blocks return (output, weights)
+        self.pair = pair
 
     def forward(self, *args, query=None, **kwargs):
         z = torch.zeros_like(query if query is not None else args[0])
         return (z, None) if self.pair else z
 
-
-# ── Sinusoidal pos enc ────────────────────────────────────────────────────────
 
 def _sine_pos_enc(B, H, W, device, dtype, num_pos_feats=128, temp=10000):
     scale = 2 * math.pi
@@ -118,8 +105,6 @@ def _sine_pos_enc(B, H, W, device, dtype, num_pos_feats=128, temp=10000):
     pos_y = torch.stack((pos_y[..., 0::2].sin(), pos_y[..., 1::2].cos()), dim=4).flatten(3)
     return torch.cat((pos_y, pos_x), dim=3).permute(0, 3, 1, 2)
 
-
-# ── Vision encoders ───────────────────────────────────────────────────────────
 
 class _VisionEncoder(nn.Module):
     """ViT backbone + FPN neck.
@@ -192,11 +177,8 @@ class _VisionEncoderFull(_VisionEncoder):
 
     def forward(self, images: torch.Tensor):
         fpn, B = self._encode(images)
-        # fpn[0]=finest 288×288, fpn[1]=mid 144×144, fpn[2]=coarse 72×72
         return fpn[2], self.fpn_pos_2.expand(B, -1, -1, -1), fpn[0], fpn[1]
 
-
-# ── Decoders ──────────────────────────────────────────────────────────────────
 
 class _Decoder(nn.Module):
     """DETR encoder + decoder + scoring.
@@ -245,11 +227,11 @@ class _Decoder(nn.Module):
             text_mask             = text_mask,
         ).squeeze(-1)
         return (
-            all_boxes[-1],                          # [B, Q, 4]  xyxy normalized [0,1]
-            all_logits[-1],                         # [B, Q]     logits (pre-sigmoid)
-            dec.intermediate_hidden_states[-1],     # [B, Q, D]  for mask coefficients
-            enc.last_hidden_state,                  # [B, Hp*Wp+text, D] for prototypes
-            dec.presence_logits[-1],                # [B, 1]  scene-level presence (last layer)
+            all_boxes[-1],
+            all_logits[-1],
+            dec.intermediate_hidden_states[-1],
+            enc.last_hidden_state,
+            dec.presence_logits[-1],
         )
 
     def forward(self, fpn_feat_2, fpn_pos_2, text_features, text_mask):
@@ -263,8 +245,6 @@ class _DecoderFull(_Decoder):
     def forward(self, fpn_feat_2, fpn_pos_2, text_features, text_mask):
         return self._decode(fpn_feat_2, fpn_pos_2, text_features, text_mask)
 
-
-# ── Model ─────────────────────────────────────────────────────────────────────
 
 class DynamicVisionDecoderWrapper(nn.Module):
     """pixel_values [B,3,S,S] + text_features [B,K,32,256] + text_mask [B,K,32]
@@ -288,15 +268,14 @@ class DynamicVisionDecoderWrapper(nn.Module):
     def _prototypes(self, fpn0, fpn1, enc_hidden):
         B = fpn0.shape[0]
         enc_vis = enc_hidden[:, :self.Hp * self.Wp, :].transpose(1, 2).reshape(B, -1, self.Hp, self.Wp)
-        return self.instance_proj(self.pixel_decoder([fpn0, fpn1, enc_vis]))  # [B, 32, 288, 288]
+        return self.instance_proj(self.pixel_decoder([fpn0, fpn1, enc_vis]))
 
     def forward(self, pixel_values, text_features, text_mask):
         K = self.K or text_features.shape[1]
         rep = lambda t: t.unsqueeze(1).expand(-1, K, *t.shape[1:]).flatten(0, 1)
         fpn2, fpn_pos, fpn0, fpn1 = self.vision_enc(pixel_values)
 
-        # An all-masked slot would softmax over nothing (NaN): give it one dummy visible token and zero its score afterwards.
-        valid = text_mask.any(dim=-1)                                   # [B,K]
+        valid = text_mask.any(dim=-1)
         safe_mask = text_mask | (self.first_token & ~valid.unsqueeze(-1))
 
         boxes, logits, dec_queries, enc_hidden, presence = self.decoder(
@@ -304,15 +283,13 @@ class DynamicVisionDecoderWrapper(nn.Module):
         protos = self._prototypes(rep(fpn0), rep(fpn1), enc_hidden)
         masks = torch.einsum("bqk,bkhw->bqhw", self.mask_embedder(dec_queries), protos).sigmoid()
         masks = F.interpolate(masks, (MASK_SIZE, MASK_SIZE), mode="bilinear", align_corners=False)
-        masks = masks.unflatten(0, (-1, K)).flatten(1, 2)               # [B,K*Q,36,36], class-major
+        masks = masks.unflatten(0, (-1, K)).flatten(1, 2)
 
-        # the grid fix can push edge boxes slightly past the frame
-        boxes_px = (boxes.clamp(0.0, 1.0) * self.scale).unflatten(0, (-1, K))   # [B,K,Q,4]
-        # final score = query score gated by the scene-level presence token; without it absent concepts leak as false positives
+        boxes_px = (boxes.clamp(0.0, 1.0) * self.scale).unflatten(0, (-1, K))
         scores = (logits.sigmoid() * presence.sigmoid()).unflatten(0, (-1, K)) * valid.unsqueeze(-1).float()
         cls_id = torch.arange(K, device=scores.device, dtype=scores.dtype).view(1, K, 1).expand_as(scores)
         det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
-        return det.flatten(1, 2), masks                                 # [B,K*Q,6], [B,K*Q,36,36]
+        return det.flatten(1, 2), masks
 
 
 class Sam3Wrapper(nn.Module):
@@ -321,8 +298,8 @@ class Sam3Wrapper(nn.Module):
     def __init__(self, sam3, text_embeds_all, attn_masks_all, imgsz):
         super().__init__()
         self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=text_embeds_all.shape[0])
-        self.register_buffer("text_feat_all", text_embeds_all)          # [N,32,256]
-        self.register_buffer("text_mask_all", attn_masks_all > 0)       # [N,32]
+        self.register_buffer("text_feat_all", text_embeds_all)
+        self.register_buffer("text_mask_all", attn_masks_all > 0)
 
     def forward(self, pixel_values):
         B = pixel_values.shape[0]
@@ -344,11 +321,11 @@ class PromptFreeWrapper(nn.Module):
         self.conv_s0, self.conv_s1, self.mask_decoder = md.conv_s0, md.conv_s1, md
         self.register_buffer("no_memory", tracker.no_memory_embedding.detach().view(1, -1, 1, 1))
         G = imgsz // 14
-        pe.image_embedding_size, pe.input_image_size = (G, G), imgsz  # the prompt encoder was built for 1008
+        pe.image_embedding_size, pe.input_image_size = (G, G), imgsz
         self.register_buffer("pos", tracker.get_image_wide_positional_embeddings().detach())
         c = torch.arange(stride // 2, G, stride)
         ys, xs = torch.meshgrid(c, c, indexing="ij")
-        pts = (torch.stack([xs, ys], -1).reshape(1, -1, 1, 2).float() * 14 + 6.5).to(device)  # the encoder adds the 0.5 of the pixel centre
+        pts = (torch.stack([xs, ys], -1).reshape(1, -1, 1, 2).float() * 14 + 6.5).to(device)
         with torch.no_grad():
             sparse, dense = pe(input_points=pts, input_labels=torch.ones(1, pts.shape[1], 1, dtype=torch.int, device=device), input_boxes=None, input_masks=None)
         self.register_buffer("sparse", sparse.detach()); self.register_buffer("dense", dense.detach())
@@ -360,14 +337,14 @@ class PromptFreeWrapper(nn.Module):
             image_embeddings=fpn[2] + self.no_memory, image_positional_embeddings=self.pos, sparse_prompt_embeddings=self.sparse,
             dense_prompt_embeddings=self.dense, multimask_output=True, high_resolution_features=[self.conv_s0(fpn[0]), self.conv_s1(fpn[1])])
         h, w = masks.shape[-2:]
-        if self.all_masks:                                                         # the 3 masks of a point are part / object / whole: N = 3P
+        if self.all_masks:
             m, score = masks.flatten(1, 2), iou.flatten(1, 2)
         else:
-            best = iou.argmax(-1, keepdim=True)                                    # [1,P,1]
-            m = masks.gather(2, best[..., None, None].expand(-1, -1, 1, h, w))[:, :, 0]   # [1,P,h,w] logits
+            best = iou.argmax(-1, keepdim=True)
+            m = masks.gather(2, best[..., None, None].expand(-1, -1, 1, h, w))[:, :, 0]
             score = iou.gather(2, best)[..., 0]
         inside = m > 0
-        cols, rows = inside.any(2), inside.any(3)                                  # [1,P,w], [1,P,h]
+        cols, rows = inside.any(2), inside.any(3)
         ix, iy = torch.arange(w, device=m.device).float(), torch.arange(h, device=m.device).float()
         big = float(max(h, w))
         x1, x2 = torch.where(cols, ix, big).amin(-1), torch.where(cols, ix + 1, -1.0).amax(-1)
@@ -392,8 +369,6 @@ class TextEncoderWrapper(nn.Module):
         text_outputs = self.text_encoder(input_ids=input_ids, attention_mask=attention_mask, return_dict=True)
         return self.text_projection(text_outputs.last_hidden_state), attention_mask > 0
 
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
 
 def normalize_class(cls):
     """Only used for the engine folder name (paths can't contain spaces):
@@ -436,7 +411,7 @@ def onnx_to_fp16(fp32_path, fp16_path):
             for a in nd.attribute:
                 if a.name == "to" and a.i == TensorProto.FLOAT:
                     a.i = TensorProto.FLOAT16
-    for i in m.graph.input:  # nvinfer only writes float32 images: the image input stays fp32 and is cast inside (an fp16 input gave zero detections in DeepStream)
+    for i in m.graph.input:
         if i.name == "pixel_values":
             i.type.tensor_type.elem_type = TensorProto.FLOAT
             for nd in m.graph.node:
@@ -457,7 +432,7 @@ def generate_ds_config(classes, engine_path, Hm, Wm):
     with open(labels_path, "w") as f:
         f.write("\n".join(classes) + "\n")
 
-    lib_path = os.path.join(ROOT, "deepstream", "libnvdsinfer_sam3.so")  # build it, see deepstream/GUIDE.md
+    lib_path = os.path.join(ROOT, "deepstream", "libnvdsinfer_sam3.so")
     class_attrs = "\n".join(
         f"[class-attrs-{i}]\npre-cluster-threshold=0.3" for i in range(nc)
     )
@@ -504,12 +479,12 @@ topk={N}
 
 def run_trtexec(onnx_path, engine_path, shapes, extra_args=()):
     """shapes: {input_name: (min, opt, max)}, each an 'AxBxC' string. Strongly typed: the precision is the ONNX dtype (see onnx_to_fp16)."""
-    cmd = ["trtexec", f"--onnx={onnx_path}", f"--saveEngine={engine_path}", "--stronglyTyped"]  # TensorRT 10 (DeepStream 9) needs the flag, on 11 it is a no-op
+    cmd = ["trtexec", f"--onnx={onnx_path}", f"--saveEngine={engine_path}", "--stronglyTyped"]
     for flag, idx in (("--minShapes", 0), ("--optShapes", 1), ("--maxShapes", 2)):
-        if shapes:  # a static model (prompt-free) takes no explicit shapes
+        if shapes:
             cmd.append(f"{flag}=" + ",".join(f"{n}:{v[idx]}" for n, v in shapes.items()))
     cmd += extra_args
-    if not any(a.startswith("--timingCacheFile") for a in extra_args):  # the ViT is the same in every engine of an imgsz: 110 s -> 42 s on a rebuild
+    if not any(a.startswith("--timingCacheFile") for a in extra_args):
         cmd.append(f"--timingCacheFile={os.path.join(ROOT, 'weight', 'timing.cache')}")
     print(f"\n[TRT] {' '.join(cmd)}\n", flush=True)
     t0 = time.perf_counter()
@@ -551,8 +526,6 @@ def load(args):
     return model, processor
 
 
-# ── Modes ─────────────────────────────────────────────────────────────────────
-
 def export_set_classes(args):
     assert args.classes, "--mode set-classes needs --classes"
     out_dir = args.output_dir or os.path.join(ROOT, "weight", f"sam3_{args.imgsz}_set-classes_" + "_".join(normalize_class(c) for c in args.classes) + _prune_tag(args))
@@ -575,7 +548,7 @@ def export_set_classes(args):
     onnx_to_fp16(onnx_path, onnx_path)
     free_memory()
 
-    generate_ds_config(args.classes, engine_path, Hm, Wm)  # before the build: this process can be OOM-killed while trtexec runs (the child still finishes)
+    generate_ds_config(args.classes, engine_path, Hm, Wm)
     if not args.skip_trt:
         S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch or 16
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
@@ -587,7 +560,6 @@ def export_open_text(args):
     model, processor = load(args)
     S, K, B = args.imgsz, args.k_max, args.max_batch or 4
 
-    # text encoder
     text_wrapper = TextEncoderWrapper(model).to(args.device).eval()
     dummy_prompt = processor(text="dog", return_tensors="pt")
     ids, amask = dummy_prompt["input_ids"].to(args.device), dummy_prompt["attention_mask"].to(args.device)
@@ -598,12 +570,11 @@ def export_open_text(args):
     export_onnx(text_wrapper, (ids, amask), text_onnx, ["input_ids", "attention_mask"], ["text_features", "text_mask"],
                 {n: {0: "batch"} for n in ("input_ids", "attention_mask", "text_features", "text_mask")}, args.opset)
 
-    # vision + decoder, paired by batch row
     vision_wrapper = DynamicVisionDecoderWrapper(model, args.device, S, K=K).to(args.device).eval()
     dummy_pixels = torch.randn(1, 3, S, S, device=args.device)
     text_features = text_features.unsqueeze(1).expand(-1, K, -1, -1).contiguous()
     text_mask = text_mask.unsqueeze(1).expand(-1, K, -1).contiguous()
-    text_mask[:, K // 2:] = False  # exercise the unused-slot path
+    text_mask[:, K // 2:] = False
     with torch.no_grad():
         detections, masks = vision_wrapper(dummy_pixels, text_features, text_mask)
     assert torch.isfinite(detections).all() and torch.isfinite(masks).all(), "non-finite output (unused-slot handling broken)"
@@ -635,8 +606,7 @@ def export_prompt_free(args):
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     print(f"[Load] {args.checkpoint} (tracker) ...")
-    tracker = Sam3TrackerModel.from_pretrained(args.checkpoint, token=os.environ.get("HF_TOKEN")).float().to(args.device).eval()  # the ViT and tracker_neck come from the same checkpoint
-    # all 3 masks of every point at the decoder's own resolution: recall@0.5 0.62 vs 0.35 for the best mask at 36x36, same latency (docs/NOTES.md section 6)
+    tracker = Sam3TrackerModel.from_pretrained(args.checkpoint, token=os.environ.get("HF_TOKEN")).float().to(args.device).eval()
     wrapper = PromptFreeWrapper(tracker, args.device, args.imgsz, args.grid_stride, all_masks=True, mask_size=args.imgsz // PATCH * 4).to(args.device).eval()
     dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
     with torch.no_grad():

@@ -66,7 +66,7 @@ def read_config():
     cfg.read(CONFIG_PATH)
     sources = [s.strip() for s in cfg.get("sources", "urls").strip().splitlines() if s.strip()]
     imgsz = cfg.getint("model", "imgsz", fallback=1008)
-    imgsz -= imgsz % 14  # as export.py does
+    imgsz -= imgsz % 14
     conf = cfg.getfloat("model", "conf", fallback=0.4)
     default_classes = [c.strip() for c in cfg.get("model", "classes", fallback="object").split(",") if c.strip()]
 
@@ -82,7 +82,7 @@ def read_config():
         width=cfg.getint("pipeline", "width", fallback=1920),
         height=cfg.getint("pipeline", "height", fallback=1080),
         infer_interval=cfg.getint("pipeline", "infer_interval", fallback=5),
-        run_seconds=cfg.getint("pipeline", "run_seconds", fallback=0),  # 0 = run until Ctrl+C
+        run_seconds=cfg.getint("pipeline", "run_seconds", fallback=0),
         output_file=cfg.get("pipeline", "output_file", fallback=""),
     )
     return sources, imgsz, conf, camera_prompts, pcfg
@@ -117,9 +117,6 @@ class PerCameraFilter(BatchMetadataOperator):
         self.lock = threading.Lock()
         self.union = union_classes
         self.allow = cam_to_cls_ids
-        # (cam -> {track id: last detection score}): tracker-only frames carry
-        # confidence <= 0, so without this the label flips between "car 0.86"
-        # and "car" every infer_interval frames
         self.last_conf = {}
 
     def update(self, union_classes, cam_to_cls_ids):
@@ -149,8 +146,6 @@ class PerCameraFilter(BatchMetadataOperator):
                     obj.rect_params.border_width = 0
                     obj.rect_params.has_bg_color = 0
                     obj.text_params.display_text = ""
-                    # clearing the text alone still leaves the label
-                    # background (a black box) -- must turn that off too
                     obj.text_params.set_bg_clr = 0
             self.last_conf[cam] = cur
             if cls_conf:
@@ -170,14 +165,10 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, flt, ou
         "batch-size":           len(sources),
         "width":                width,
         "height":               height,
-        # file sources keep their own timestamps; live-stamping them stretches the
-        # output and the ffmpeg re-encode then drops frames
         "live-source":          not all(s.startswith("file:") for s in sources),
         "batched-push-timeout": 40000,
         "compute-hw":           1,
     }
-    # WSL2: nvv4l2decoder -> nvstreammux fails to link with the default (device)
-    # buffers; DS_NVBUF_MEMTYPE=1 (pinned) fixes it. Unset on Jetson/bare metal.
     if os.environ.get("DS_NVBUF_MEMTYPE"):
         mux_props["nvbuf-memory-type"] = int(os.environ["DS_NVBUF_MEMTYPE"])
     p.add("nvstreammux", "mux", mux_props)
@@ -190,13 +181,6 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, flt, ou
 
     last = "infer"
     if tracker_available():
-        # NvSORT: cascaded/greedy score matching, no separate visual tracker
-        # like NvDCF -> much cheaper, tolerates a high interval. Uses a
-        # custom config (probationAge=1): the stock probationAge=5 requires
-        # 5 consecutive matches (~1s at interval=5) before a track "matures"
-        # and emits a bbox -- objects can cross the frame faster than that,
-        # so a box would never be emitted (verified: interval=0 gives boxes,
-        # interval=5 with stock config gives zero detections).
         p.add("nvtracker", "tracker", {
             "ll-lib-file":    TRACKER_LIB,
             "ll-config-file": str(_HERE / "config_tracker_NvSORT_i5.yml"),
@@ -209,7 +193,6 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, flt, ou
     else:
         print("[ds9] WARNING: nvtracker not usable (missing libmosquitto.so.1 -> "
               "`sudo apt install -y libmosquitto1`). Running without a tracker, interval=0.")
-    # filter AFTER the tracker so boxes get propagated through frames skipped by interval
     p.attach(last, Probe("percam_filter", flt))
 
     n = len(sources)
@@ -224,14 +207,6 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, flt, ou
     p.add("nvdsosd", "osd", {"process-mode": 0, "display-text": True, "display-mask": True})
     p.link("conv1", "osd")
 
-    # Encoder -- measured on this hardware (RTX 50-series, driver 610.x,
-    # DS 9.1). nvv4l2h264enc needs an explicit NV12 capsfilter: without it,
-    # GStreamer negotiates I420 (listed first in the sink template) and the
-    # encoder misreads chroma, corrupting the image (bitstream stays valid,
-    # so "ffmpeg -v error" reports 0 errors -- only visual inspection
-    # catches it). idrinterval is also required explicitly; iframeinterval
-    # alone gets ignored. nvh264enc/nvcudah264enc don't work at all with a
-    # DeepStream hardware-decode source on this GPU/driver -- see docs/NOTES.md section 9.
     p.add("nvvideoconvert", "conv2", {})
     p.link("osd", "conv2")
     p.add("capsfilter", "caps_sys", {"caps": "video/x-raw(memory:NVMM),format=NV12"})
@@ -273,7 +248,7 @@ def watcher_thread(imgsz, conf, n_cams, pipeline, flt, active_union_box, stop_ev
         if mtime == last_mtime:
             continue
         last_mtime = mtime
-        time.sleep(0.3)  # let the editor finish writing (avoid reading a half-written file)
+        time.sleep(0.3)
 
         try:
             _, _, _, camera_prompts, _ = read_config()
@@ -383,7 +358,6 @@ def main():
     size_mb = os.path.getsize(output_file) / 1e6 if os.path.exists(output_file) else 0
     print(f"[ds9] Done → {output_file}  ({size_mb:.1f} MB, {time.time()-t0:.1f}s)")
 
-    # If mp4 moov is missing (pipeline killed without EOS), recover with ffmpeg
     recovered = output_file.replace(".mp4", "_fixed.mp4")
     ret = os.system(
         f"ffmpeg -y -fflags +discardcorrupt+igndts -i {output_file} "

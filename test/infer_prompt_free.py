@@ -11,20 +11,20 @@ import cv2, numpy as np, tensorrt as trt, torch, torch.nn.functional as F
 
 def postprocess(det, mk, min_area=0.003, max_area=1.0, nms_iou=0.5, contain=0.9):
     """det [P,6] and mk [P,h,w] (probabilities) of one image, torch tensors -> row indices to keep, largest mask first."""
-    area = mk.flatten(1).sum(1) / mk[0].numel()                    # soft area, a fraction of the frame
+    area = mk.flatten(1).sum(1) / mk[0].numel()
     idx = (area >= min_area).nonzero()[:, 0]
     idx = idx[area[idx].argsort(descending=True)]
     if len(idx) == 0:
         return idx.cpu().numpy()
     b = (mk[idx] > 0.5).flatten(1).float(); inter = (b @ b.T).cpu().numpy(); a = b.sum(1).cpu().numpy()
     iou = inter / np.maximum(a[:, None] + a[None] - inter, 1)
-    inside = inter / np.maximum(a[None, :], 1)                      # share of mask j lying inside mask i
+    inside = inter / np.maximum(a[None, :], 1)
     sup, keep = np.zeros(len(idx), bool), []
-    for i in range(len(idx)):                                        # NMS, largest first
+    for i in range(len(idx)):
         if not sup[i]:
             keep.append(i); sup |= iou[i] >= nms_iou
     kept = []
-    for i in keep:                                                   # parts of an already kept mask go
+    for i in keep:
         if not kept or not (inside[kept, i] >= contain).any():
             kept.append(i)
     return idx.cpu().numpy()[[i for i in kept if float(area[idx[i]]) <= max_area]]

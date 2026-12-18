@@ -11,7 +11,7 @@ import torch, torch.nn as nn
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import export
 
-CUT = {  # stage -> (module list, {attribute: layer indices}); the sets of docs/NOTES.md section 8
+CUT = {
     "vit": (lambda m: m.vision_encoder.backbone.layers, {"attention": (25, 26, 27), "mlp": (28, 29, 30)}),
     "enc": (lambda m: m.detr_encoder.layers, {"self_attn": (0, 1), "cross_attn": (2, 3, 4, 5)}),
     "dec": (lambda m: m.detr_decoder.layers, {"self_attn": (4, 1, 3), "text_cross_attn": (4, 2, 1, 0), "vision_cross_attn": (5, 4), "mlp": (4, 0, 5)}),
@@ -25,7 +25,7 @@ if __name__ == "__main__":
     stages = ("vit", "enc", "dec")
     if "--cut" in sys.argv:
         i = sys.argv.index("--cut"); stages = sys.argv[i + 1].split(","); del sys.argv[i:i + 2]
-    if "--vit" in sys.argv:  # --vit attention:22,mlp:27,...: these ViT sub-blocks only (the ranking of research/prune_search.py)
+    if "--vit" in sys.argv:
         i = sys.argv.index("--vit"); cuts = {}
         for item in sys.argv[i + 1].split(","):
             cuts.setdefault(item.split(":")[0], []).append(int(item.split(":")[1]))

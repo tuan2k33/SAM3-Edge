@@ -20,7 +20,7 @@ for n, spec in enumerate(sys.argv[1:]):
     ctx.set_tensor_address("pixel_values", inp.data_ptr()); ctx.set_tensor_address(out_name, out.data_ptr())
     rest = [torch.zeros(tuple(ctx.get_tensor_shape(m)), dtype=torch.float16, device="cuda") for m in ("masks",) if m in [eng.get_tensor_name(i) for i in range(eng.num_io_tensors)]]
     for t in rest:
-        ctx.set_tensor_address("masks", t.data_ptr())  # every engine also outputs masks since 2026-11-10
+        ctx.set_tensor_address("masks", t.data_ptr())
     ctx.execute_async_v3(torch.cuda.current_stream().cuda_stream); torch.cuda.synchronize()
     d = out[0].float().cpu().numpy(); d = d[d[:, 4] >= THR]
     col = colors[n % len(colors)]

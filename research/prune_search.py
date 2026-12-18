@@ -81,8 +81,6 @@ for d, st, attr, k, f, ds, keep, iou in rank:
     print(f"  {st}.{attr}:{k:<2d}  {f:.3f}  {ds:+.3f}  {keep:.3f}  {iou:.3f}")
 order = [(st, attr, k) for _, st, attr, k, *_ in rank]
 
-# ViT: greedy. Single-cut ranks do not add up (the damage is cumulative), so at every step the block that hurts the scores least, given the
-# blocks already cut, is added. Candidates: the --pool best single cuts.
 pool, chosen = [b for b in order if b[0] == "vit"][:a.pool], []
 print(f"ViT, greedy over the {len(pool)} best single cuts ({a.rank_images} images to choose, all {len(X)} to report):\n   n  found  mean score      still >= 0.5  median IoU  added")
 while pool and len(chosen) < a.max_vit:

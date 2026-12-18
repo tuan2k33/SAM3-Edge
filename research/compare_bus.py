@@ -11,8 +11,8 @@ import cv2, numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import export as E
-E.BOX_SIZE_FIX = False   # this script applies its own box-size variants
-OE = E   # export.py holds the set-classes and the text-as-input wrappers
+E.BOX_SIZE_FIX = False
+OE = E
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
 
@@ -37,7 +37,7 @@ img = cv2.imread(os.path.join(HERE, "..", "test", "bus.jpg")); h0, w0 = img.shap
 def run(S, shipped, sineq=False):
     penc = model.detr_decoder.position_encoding
     penc.__dict__.pop("encode_boxes", None)
-    if sineq:                                                   # research variant, not shipped: box * H/72 before its sine encoding
+    if sineq:
         base = penc.encode_boxes; factor = (S // 14) / 72
         penc.encode_boxes = lambda boxes: base(boxes * factor)
     Sam3DetrDecoder._get_coords = SHIPPED if shipped else orig_grid

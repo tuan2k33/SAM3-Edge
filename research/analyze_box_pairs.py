@@ -53,7 +53,7 @@ for k in sorted(runs, key=key):
         print(f"| {k[0]} | {k[1]} | 0 | | | | | | | | | | |"); continue
     pn = 14.0 / r["content"]
     g, p = P[:, :4], P[:, 4:8]
-    e = (p - g) / pn                                              # patches
+    e = (p - g) / pn
     ew = ((p[:, 2] - p[:, 0]) - (g[:, 2] - g[:, 0])) / pn
     eh = ((p[:, 3] - p[:, 1]) - (g[:, 3] - g[:, 1])) / pn
     rw = ((p[:, 2] - p[:, 0]) / (g[:, 2] - g[:, 0]) - 1) * 100

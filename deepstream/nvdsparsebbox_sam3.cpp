@@ -1,29 +1,3 @@
-/**
- * nvdsparsebbox_sam3.cpp
- *
- * The one custom nvinfer plugin for all SAM3-Edge engines (libnvdsinfer_sam3.so):
- *
- *   NvDsInferParseSAM3Det      detections [N,6]            x1 y1 x2 y2 score cls_id   (set-classes, box only)
- *   NvDsInferParseSAM3Full     detections [N,6] + masks [N,Hm,Wm] probabilities       (set-classes, with masks)
- *   NvDsInferParseSam3OpenDet  detections [N,6]            (open-text; N = K slots * 200, cls_id = the slot in the union of all cameras' classes)
- *   NvDsInferInitializeInputLayers   injects text_features [K,32,256] (the layer's dtype, fp16) + text_mask [K,32] u8 as non-image input layers (open-text)
- *
- * Detections and masks are read as float32 or float16 according to the layer's own dataType.
- * N = num_classes * Q (Q = 200), cls_id for query i is i / Q.
- *
- * open-text injection: one row per batch slot (K class slots per row, the same in every row), read from two flat snapshot files written by sam3open_text.py;
- * the row size comes from the layer dims, so K_MAX is not hardcoded here:
- *     /dev/shm/sam3open_text_features.bin   MAX_SOURCES x K x 32 x 256  f16 (the engine's dtype: the bytes are copied as they are)
- *     /dev/shm/sam3open_text_mask.bin       MAX_SOURCES x K x 32        u8   (TensorRT reports BOOL, DeepStream maps it to UINT8)
- * Called once per nvinfer context (re)load: reloading the SAME config-file-path via nvinfer.set() re-triggers it without a pipeline restart or
- * an engine rebuild. nvinfer looks it up by this EXACT symbol name (dlsym); a custom name is silently never called.
- *
- * Build (DeepStream and CUDA headers needed):
- *   g++ -shared -fPIC -O2 -std=c++20 -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
- *       -I/opt/nvidia/deepstream/deepstream/includes \
- *       -I/usr/local/cuda-13.2/targets/x86_64-linux/include
- */
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -40,8 +14,6 @@ static const float SCORE_THRESHOLD = 0.3f;
 static const float NMS_IOU_THRESH  = 0.6f;
 static const int   MASK_H          = 36;
 static const int   MASK_W          = 36;
-
-// ── FP16 → FP32 (portable, no CUDA headers needed) ───────────────────────────
 
 static float fp16_to_float(uint16_t h)
 {
@@ -69,13 +41,10 @@ static float fp16_to_float(uint16_t h)
     return result;
 }
 
-// element i of a float32 or float16 layer buffer
 static float at(const NvDsInferLayerInfo &l, size_t i)
 {
     return l.dataType == HALF ? fp16_to_float(((const uint16_t *)l.buffer)[i]) : ((const float *)l.buffer)[i];
 }
-
-// ── IoU ───────────────────────────────────────────────────────────────────────
 
 static float iou_xyxy(float ax1, float ay1, float ax2, float ay2,
                       float bx1, float by1, float bx2, float by2)
@@ -88,8 +57,6 @@ static float iou_xyxy(float ax1, float ay1, float ax2, float ay2,
     float b = (bx2 - bx1) * (by2 - by1);
     return inter / (a + b - inter);
 }
-
-// ── threshold + per-class NMS ─────────────────────────────────────────────────
 
 struct Det {
     float x1, y1, x2, y2, score;
@@ -143,8 +110,6 @@ static std::vector<Det> collect_and_nms(
     return out;
 }
 
-// ── detections only ───────────────────────────────────────────────────────────
-
 static bool parse_det(
     std::vector<NvDsInferLayerInfo> const &outputLayersInfo,
     NvDsInferParseDetectionParams   const &detectionParams,
@@ -187,7 +152,6 @@ bool NvDsInferParseSAM3Det(
 
 CHECK_CUSTOM_PARSE_FUNC_PROTOTYPE(NvDsInferParseSAM3Det);
 
-// same parser, the name deepstream/ds9_open_text.py's config_infer.txt uses
 extern "C"
 bool NvDsInferParseSam3OpenDet(
     std::vector<NvDsInferLayerInfo> const &outputLayersInfo,
@@ -199,8 +163,6 @@ bool NvDsInferParseSam3OpenDet(
 }
 
 CHECK_CUSTOM_PARSE_FUNC_PROTOTYPE(NvDsInferParseSam3OpenDet);
-
-// ── detections + masks ────────────────────────────────────────────────────────
 
 extern "C"
 bool NvDsInferParseSAM3Full(
@@ -273,8 +235,6 @@ bool NvDsInferParseSAM3Full(
 
 CHECK_CUSTOM_INSTANCE_MASK_PARSE_FUNC_PROTOTYPE(NvDsInferParseSAM3Full);
 
-// ── SAM3Open: non-image input layers ──────────────────────────────────────────
-
 static size_t elemSize(NvDsInferDataType t)
 {
     switch (t) {
@@ -307,8 +267,6 @@ extern "C" bool NvDsInferInitializeInputLayers(
             printf("[SAM3Open] layer %s has unresolved slot dim (d[0]=%d)\n", layer.layerName, slots);
             return false;
         }
-        // per-slot bytes, from the layer's own dims; the engine's K may be
-        // smaller than the snapshot's K_MAX, so rows are re-strided here
         size_t slotBytes = layer.inferDims.numElements * es / slots;
         size_t rowBytes = slotBytes * slots;
         size_t fileRowBytes = slotBytes * fileSlots;

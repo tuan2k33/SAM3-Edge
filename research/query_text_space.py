@@ -55,7 +55,7 @@ def text_proj(s):
     return ds.text_proj(ds._pool_text_features(f, t["attention_mask"].bool())), t
 
 
-P = torch.cat([text_proj(n)[0] for n in NAMES])             # [80, 256]
+P = torch.cat([text_proj(n)[0] for n in NAMES])
 P = P.float()
 cap = {}
 ds.register_forward_hook(lambda m, a, k, o: cap.__setitem__("h", k["decoder_hidden_states"][-1] if "decoder_hidden_states" in k else a[0][-1]), with_kwargs=True)
@@ -68,7 +68,7 @@ def iou(a, b):
 
 
 stat = collections.defaultdict(lambda: dict(n=0, loc=0, top1=0, top5=0))
-rec = collections.defaultdict(list)   # tag -> (class, query vector projected, own-prompt logit)
+rec = collections.defaultdict(list)
 S = args.imgsz
 for img, gts in items:
     x = cv2.cvtColor(cv2.resize(img, (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32)
@@ -79,9 +79,9 @@ for img, gts in items:
             _, t = text_proj(p)
             with torch.no_grad():
                 out = model(pixel_values=x, input_ids=t["input_ids"], attention_mask=t["attention_mask"])
-                q = ds.query_proj(cap["h"])[0].float()                                  # [200, 256]
+                q = ds.query_proj(cap["h"])[0].float()
             boxes = out.pred_boxes[0].float().cpu().numpy()
-            sc = (q @ P.T) * ds.scale                                                    # [200, 80] logits against every name
+            sc = (q @ P.T) * ds.scale
             for c, *g in gts:
                 if tag == "oracle" and NAMES[c] != p:
                     continue

@@ -12,8 +12,8 @@ import cv2, numpy as np, torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import export as E
-E.BOX_SIZE_FIX = False   # this script applies its own box-size variants
-OE = E   # export.py holds the set-classes and the text-as-input wrappers
+E.BOX_SIZE_FIX = False
+OE = E
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
 

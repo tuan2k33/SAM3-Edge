@@ -19,7 +19,7 @@ ap.add_argument("--min-area", type=float, default=0.003, help="post-process: sma
 a = ap.parse_args()
 
 tracker = Sam3TrackerModel.from_pretrained("facebook/sam3", token=os.environ.get("HF_TOKEN")).float().eval()
-wrapper = export.PromptFreeWrapper(tracker, "cpu", a.imgsz, a.stride, a.all_masks, a.mask_size).half().cuda().eval()  # prompt embeddings are computed in fp32
+wrapper = export.PromptFreeWrapper(tracker, "cpu", a.imgsz, a.stride, a.all_masks, a.mask_size).half().cuda().eval()
 wrapper.scale = wrapper.scale.float()
 del tracker
 

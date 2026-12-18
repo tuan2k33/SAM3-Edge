@@ -40,12 +40,12 @@ import torch.nn.functional as F
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import export as E
-OE = E   # export.py holds the set-classes and the text-as-input wrappers   # text-as-input wrapper: built once per imgsz
+OE = E
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, box_cxcywh_to_xyxy
 
-SHIPPED_COORDS = Sam3DetrDecoder._get_coords               # the grid shipped in export.py
-E.BOX_SIZE_FIX = False                                     # the size fix shipped in export.py: only the `prod` variant has it
+SHIPPED_COORDS = Sam3DetrDecoder._get_coords
+E.BOX_SIZE_FIX = False
 ap = argparse.ArgumentParser()
 ap.add_argument("--coco", default=os.path.join(HERE, "..", "test", "data", "coco128"))
 ap.add_argument("--sizes", default="420")
@@ -65,7 +65,6 @@ NAMES = ("person bicycle car motorcycle airplane bus train truck boat traffic_li
          "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
 NAMES = [n.replace("_", " ") for n in NAMES]
 
-# ---- decoder variants -------------------------------------------------------------------------------------------
 ORIG_RPB = Sam3DetrDecoder._get_rpb_matrix
 
 
@@ -100,7 +99,7 @@ def is_enc(v):
 
 def _pe_resampled(vit, Hp):
     """Trained 72x72 absolute position map (the 24x24 embedding tiled 3x3) resampled to Hp x Hp."""
-    orig = vit.embeddings.position_embeddings.data.float()         # [1, n0*n0, D]
+    orig = vit.embeddings.position_embeddings.data.float()
     n0 = int(orig.shape[1] ** 0.5); D = orig.shape[-1]
     pe = orig.reshape(1, n0, n0, D).permute(0, 3, 1, 2).tile(1, 1, 72 // n0, 72 // n0)
     pe = F.interpolate(pe, size=(Hp, Hp), mode="bilinear", align_corners=False)
@@ -118,20 +117,20 @@ def apply_enc_variant(w, v, Hp):
     saved_enc_boxes = penc.__dict__.get("encode_boxes")
     if v == "ropecell":
         for l in ve.layers:
-            if getattr(l, "window_size", 0) == 0:                    # global-attention layers
+            if getattr(l, "window_size", 0) == 0:
                 l.position_ids = l.position_ids * (Hp / 72)
     elif v == "peinterp":
         ve.vit_pos_embed = _pe_resampled(model.vision_encoder.backbone, Hp).to(saved_pe.dtype).to(saved_pe.device)
 
-    if v in ("sinekey", "frame72"):                                   # key sine positions of the trained 72x72 grid
+    if v in ("sinekey", "frame72"):
         npf = ve.neck.config.fpn_hidden_size // 2
         full = E._sine_pos_enc(1, 72, 72, saved_fpn_pos.device, torch.float32, npf)
         ve.fpn_pos_2 = full[:, :, :Hp, :Hp].contiguous().to(saved_fpn_pos.dtype)
-    if v.startswith("sineq") or v == "frame72":                       # decoder box sine encoding in the 72-frame
+    if v.startswith("sineq") or v == "frame72":
         base = penc.encode_boxes
         tail = v[5:] if v.startswith("sineq") else ""
-        part = tail[:2] if tail[:2] in ("xy", "wh") else ""           # sineqxy / sineqwh: scale only the centre / only the size
-        if part and len(tail) > 2:                                     # sineqwhf<f>: an explicit factor, e.g. to mis-scale the size on purpose at 1008
+        part = tail[:2] if tail[:2] in ("xy", "wh") else ""
+        if part and len(tail) > 2:
             factor = float(tail[3:])
         else:
             factor = (Hp / 72) ** (float(tail) if tail and not part else 1.0)
@@ -140,7 +139,7 @@ def apply_enc_variant(w, v, Hp):
 
     bias = model.detr_decoder.box_head.layer3.bias
     saved_bias = bias.data.clone()
-    if v.startswith("wbias_"):                                        # weight edit: shift the box-refinement head output (cx, cy, w, h logits)
+    if v.startswith("wbias_"):
         bias.data += torch.tensor([float(t) for t in v.split("_")[1:5]], dtype=bias.dtype, device=bias.device)
 
     def undo():
@@ -159,7 +158,7 @@ def apply_enc_variant(w, v, Hp):
 def forward_encpad(w, x, tf, tm, content):
     """DynamicVisionDecoderWrapper.forward with the feature map cropped to the content region before the decoder."""
     K = tf.shape[1]; hc = content // 14
-    fpn = w.vision_enc(x)[0]                                       # [1, 256, canvas/14, canvas/14]
+    fpn = w.vision_enc(x)[0]
     fpn = fpn[:, :, :hc, :hc].contiguous()
     npf = w.vision_enc.neck.config.fpn_hidden_size // 2
     pos = E._sine_pos_enc(1, hc, hc, fpn.device, torch.float32, npf).to(fpn.dtype)
@@ -169,7 +168,7 @@ def forward_encpad(w, x, tf, tm, content):
     safe_mask = tm | (w.first_token & ~valid.unsqueeze(-1))
     boxes, logits, presence = w.decoder(fpn, pos, tf.flatten(0, 1), safe_mask.flatten(0, 1))
     Q = boxes.shape[1]
-    boxes_px = (boxes * content).unflatten(0, (-1, K))                 # normalised to the content -> content px
+    boxes_px = (boxes * content).unflatten(0, (-1, K))
     scores = (logits.sigmoid() * presence.sigmoid()).unflatten(0, (-1, K)) * valid.unsqueeze(-1).to(logits.dtype)
     cls_id = torch.arange(K, device=scores.device, dtype=scores.dtype).view(1, K, 1).expand_as(scores)
     det = torch.cat([boxes_px.float(), scores.unsqueeze(-1).float(), cls_id.unsqueeze(-1).float()], dim=-1)
@@ -180,7 +179,7 @@ def set_variant(v):
     Sam3DetrDecoder._get_rpb_matrix = ORIG_RPB
     E.BOX_SIZE_FIX = False
     Sam3DetrDecoder._get_coords = orig_grid
-    if v == "prod":                                           # exactly what the export scripts ship
+    if v == "prod":
         Sam3DetrDecoder._get_coords = SHIPPED_COORDS
         E.BOX_SIZE_FIX = True
         return
@@ -212,7 +211,6 @@ def out_path(size, variant):
     return os.path.join(args.out, f"{size}_{variant.replace('/', '-')}{tag}.json")
 
 
-# ---- data -------------------------------------------------------------------------------------------------------
 items = []
 for lp in sorted(glob.glob(args.coco + "/labels/train2017/*.txt")):
     ip = lp.replace("/labels/", "/images/").replace(".txt", ".jpg")
@@ -224,7 +222,7 @@ for lp in sorted(glob.glob(args.coco + "/labels/train2017/*.txt")):
     for ln in open(lp):
         c, cx, cy, w, h = ln.split(); c = int(c); cx, cy, w, h = map(float, (cx, cy, w, h))
         if w * h >= 0.02:
-            gt[c].append([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2])      # normalised xyxy
+            gt[c].append([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2])
     if gt:
         top = [c for c, _ in sorted(gt.items(), key=lambda kv: -len(kv[1]))[:4]]
         items.append((img, top, {c: np.array(gt[c]) for c in top}))
@@ -250,9 +248,9 @@ def nms(d, thr=0.6):
 
 
 tok = os.environ["HF_TOKEN"]
-model = Sam3Model.from_pretrained(args.checkpoint, token=tok).half().to("cuda").eval()   # fp16 weights (fp32 + autocast spills out of 4 GB VRAM: 8 s/forward)
+model = Sam3Model.from_pretrained(args.checkpoint, token=tok).half().to("cuda").eval()
 proc = Sam3Processor.from_pretrained("facebook/sam3", token=tok)
-te_all, am_all = E.encode_concepts(model, proc, NAMES)            # all 80 names once (fp32)
+te_all, am_all = E.encode_concepts(model, proc, NAMES)
 TE, AM = te_all.cuda(), (am_all > 0).cuda()
 
 for size in args.sizes.split(","):
@@ -263,8 +261,8 @@ for size in args.sizes.split(","):
             print(f"skip {size} {v}", flush=True)
     if not todo:
         continue
-    w = OE.DynamicVisionDecoderWrapper(model, "cuda", canvas).cuda().eval().half()   # one per canvas size (shared model is mutated)
-    w.scale = w.scale.float()                                                       # keep pixel scaling in fp32
+    w = OE.DynamicVisionDecoderWrapper(model, "cuda", canvas).cuda().eval().half()
+    w.scale = w.scale.float()
     X = []
     for img, _, _ in items:
         x = cv2.cvtColor(cv2.resize(img, (content, content)), cv2.COLOR_BGR2RGB).astype(np.float32)
@@ -283,7 +281,7 @@ for size in args.sizes.split(","):
                     d = forward_encpad(w, x, TE[ids].unsqueeze(0), AM[ids].unsqueeze(0), content)[0].float().cpu().numpy()
                 else:
                     d = w(x, TE[ids].unsqueeze(0), AM[ids].unsqueeze(0))[0][0].float().cpu().numpy()
-            d[:, :4] = np.clip(d[:, :4] / content, 0, 1)             # canvas px -> normalised image coordinates
+            d[:, :4] = np.clip(d[:, :4] / content, 0, 1)
             for i, cid in enumerate(ids):
                 p = d[d[:, 5] == i]
                 p = nms(p[(p[:, 4] >= 0.5) & (p[:, 2] > p[:, 0]) & (p[:, 3] > p[:, 1])])

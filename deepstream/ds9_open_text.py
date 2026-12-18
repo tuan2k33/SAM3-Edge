@@ -61,13 +61,13 @@ def _config_imgsz():
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG_PATH)
     imgsz = cfg.getint("model", "imgsz", fallback=1008)
-    return imgsz - imgsz % 14  # as export.py does
+    return imgsz - imgsz % 14
 
 
-IMGSZ = _config_imgsz()  # must match the imgsz vision_decoder.engine was exported with (read once at startup)
-OPEN_DIR = sam3open_text.open_dir_for(IMGSZ)  # ../weight/sam3_{imgsz}_open-text/
+IMGSZ = _config_imgsz()
+OPEN_DIR = sam3open_text.open_dir_for(IMGSZ)
 VISION_ENGINE = os.path.join(OPEN_DIR, "vision_decoder.engine")
-LIB_PATH = str(_HERE / "libnvdsinfer_sam3.so")  # built from nvdsparsebbox_sam3.cpp, see GUIDE.md
+LIB_PATH = str(_HERE / "libnvdsinfer_sam3.so")
 INFER_CONFIG_PATH = os.path.join(OPEN_DIR, "config_infer.txt")
 
 
@@ -164,9 +164,6 @@ class PromptLabeler(BatchMetadataOperator):
         super().__init__()
         self.lock = threading.Lock()
         self.prompts = dict(camera_prompts)
-        # (cam -> {track id: last detection score}): tracker-only frames carry
-        # confidence <= 0, so without this the label flips between "person 0.86"
-        # and "person" every infer_interval frames
         self.last_conf = {}
 
     def update(self, camera_prompts):
@@ -187,11 +184,11 @@ class PromptLabeler(BatchMetadataOperator):
                 conf = float(obj.confidence)
                 cls = int(obj.class_id)
                 name = union[cls] if 0 <= cls < len(union) else "?"
-                if name not in classes:  # another camera's class
+                if name not in classes:
                     obj.rect_params.border_width = 0
                     obj.rect_params.has_bg_color = 0
                     obj.text_params.display_text = ""
-                    obj.text_params.set_bg_clr = 0  # clearing the text alone leaves its black background box
+                    obj.text_params.set_bg_clr = 0
                     continue
                 shown = conf if conf > 0.05 else prev.get(obj.object_id)
                 cur[obj.object_id] = shown
@@ -214,14 +211,10 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, lbl, ou
         "batch-size":           len(sources),
         "width":                width,
         "height":               height,
-        # file sources keep their own timestamps; live-stamping them stretches the
-        # output and the ffmpeg re-encode then drops frames
         "live-source":          not all(s.startswith("file:") for s in sources),
         "batched-push-timeout": 40000,
         "compute-hw":           1,
     }
-    # WSL2: nvv4l2decoder -> nvstreammux fails to link with the default (device)
-    # buffers; DS_NVBUF_MEMTYPE=1 (pinned) fixes it. Unset on Jetson/bare metal.
     if os.environ.get("DS_NVBUF_MEMTYPE"):
         mux_props["nvbuf-memory-type"] = int(os.environ["DS_NVBUF_MEMTYPE"])
     p.add("nvstreammux", "mux", mux_props)
@@ -259,7 +252,6 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, lbl, ou
     p.add("nvdsosd", "osd", {"process-mode": 0, "display-text": True, "display-mask": True})
     p.link("conv1", "osd")
 
-    # Same encoder gotchas as ds9_set_classes.py -- see docs/NOTES.md section 9.
     p.add("nvvideoconvert", "conv2", {})
     p.link("osd", "conv2")
     p.add("capsfilter", "caps_sys", {"caps": "video/x-raw(memory:NVMM),format=NV12"})
@@ -309,7 +301,7 @@ def watcher_thread(encoder, conf, pipeline, lbl, active_prompts_box, stop_event)
         t0 = time.time()
         lbl.update(camera_prompts)
         union = sam3open_text.union_classes(camera_prompts)
-        if union == sam3open_text.union_classes(active_prompts_box[0]):  # only who wants which class moved: no reload
+        if union == sam3open_text.union_classes(active_prompts_box[0]):
             active_prompts_box[0] = camera_prompts
             continue
         sam3open_text.write_snapshot(encoder, union)

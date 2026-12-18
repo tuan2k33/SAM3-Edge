@@ -7,7 +7,7 @@ TensorRT 11 is strongly typed, the precision comes from the model. Loading a pre
 """
 import os, sys
 
-RANGES = {  # file -> [(first line, last line, text that must be on the first line)]
+RANGES = {
     "nvdsinfer_context_impl.cpp": [(60, 108, "class NvDsInferInt8Calibrator"), (2209, 2215, "int8CalibrationFilePath")],
     "nvdsinfer_model_builder.h": [(269, 272, "setInt8Calibrator"), (344, 344, "m_Int8Calibrator")],
     "nvdsinfer_model_builder.cpp": [(419, 454, "NvDsInferNetworkMode_INT8"), (456, 470, "NvDsInferNetworkMode_FP16"), (730, 732, "netDefFlags |="),

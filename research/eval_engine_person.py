@@ -29,7 +29,7 @@ out = torch.zeros(tuple(ctx.get_tensor_shape(out_name)), dtype=dt[eng.get_tensor
 ctx.set_tensor_address("pixel_values", inp.data_ptr()); ctx.set_tensor_address(out_name, out.data_ptr())
 rest = [torch.zeros(tuple(ctx.get_tensor_shape(m)), dtype=torch.float16, device="cuda") for m in names if m == "masks"]
 for t in rest:
-    ctx.set_tensor_address("masks", t.data_ptr())  # every engine also outputs masks since 2026-11-10
+    ctx.set_tensor_address("masks", t.data_ptr())
 stream = torch.cuda.Stream()
 
 
@@ -47,7 +47,6 @@ def nms(d, thr=0.6):
     return np.array(keep) if keep else np.zeros((0, 6))
 
 
-# same image selection as collect_box_pairs.py: usable images (>= 1 GT box >= 2% area), first 64 / next 64
 usable = []
 for lp in sorted(glob.glob(args.coco + "/labels/train2017/*.txt")):
     if cv2.imread(lp.replace("/labels/", "/images/").replace(".txt", ".jpg")) is None:
@@ -68,7 +67,7 @@ for lp, rows in sel:
     x = cv2.cvtColor(cv2.resize(im, (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32)
     inp.copy_(torch.from_numpy((x - 127.5) / 127.5).permute(2, 0, 1)[None])
     ctx.execute_async_v3(stream_handle=stream.cuda_stream); stream.synchronize()
-    d = out[0].float().cpu().numpy()                                    # [200, 6] x1 y1 x2 y2 score cls (px of the input)
+    d = out[0].float().cpu().numpy()
     d = d[(d[:, 4] >= 0.5) & (d[:, 2] > d[:, 0]) & (d[:, 3] > d[:, 1])]
     d[:, :4] = np.clip(d[:, :4] / S, 0, 1)
     p = nms(d); used = set(); ngt += len(gt)

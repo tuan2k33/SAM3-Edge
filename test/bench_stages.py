@@ -88,7 +88,7 @@ def bench_decode_fps(rtsp_url, seconds=8):
         done.set()
 
     threading.Thread(target=_run, daemon=True).start()
-    time.sleep(2.0)  # warmup / connect RTSP
+    time.sleep(2.0)
     n0 = counter.n
     t0 = time.perf_counter()
     time.sleep(seconds)
