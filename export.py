@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-SAM3 (facebook/sam3) -> ONNX -> TensorRT engine, one script for every mode. The two imgsz != 1008 decoder fixes (below) are applied at import,
-so they hold for every text mode, and every engine outputs detections AND masks.
+SAM3 (facebook/sam3) -> ONNX -> TensorRT engine, one script for every mode; every engine outputs detections AND masks. Everything comes from an
+export config (configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the two
+decoder box patches, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
+exports stock SAM3 for comparison (_stock folder). A non-empty prune list (attention:N, mlp:N; written by prune.py) leaves those ViT sub-blocks out
+(_pruned folder).
 
-  --mode set-classes   classes baked into the graph (--classes a b c): pixel_values -> detections + masks
+  mode = set-classes   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
                          -> weight/sam3_{imgsz}_set-classes_{classes}/sam3.{onnx,engine} (+ config_infer.txt, labels.txt for nvinfer)
-  --mode open-text     the prompt is a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
-                         (K = --k-max class slots per image; unused slots have an all-False text_mask and score 0)
+  mode = open-text     the prompt is a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
+                         (k_max class slots per image; unused slots have an all-False text_mask and score 0)
                          -> weight/sam3_{imgsz}_open-text/{text_encoder,vision_decoder}.{onnx,engine}
-  --mode prompt-free   no text, no class: the SAM3 tracker segments everything from a grid of points (--grid-stride), batch 1, class-less (cls_id 0, score = predicted IoU);
+  mode = prompt-free   no text, no class: the SAM3 tracker segments everything from a grid of points (grid_stride), batch 1, class-less (cls_id 0, score = predicted IoU);
                          3 masks per point, masks at the decoder's size: detections [1,3P,6], masks [1,3P,S/14*4,S/14*4]
                          -> weight/sam3_{imgsz}_prompt-free/sam3.{onnx,engine}
 
@@ -16,8 +19,8 @@ Input pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [
 The row of query q of class slot k is k*200 + q.
 
 Usage:
-    python3 export.py --mode set-classes --classes truck car --imgsz 420
-    python3 export.py --mode open-text --imgsz 420 --k-max 5
+    python3 export.py configs/set_classes.txt --set classes=truck,car
+    python3 export.py configs/open_text.txt [--set imgsz=588] [--skip-trt] [--output-dir DIR]
 """
 import argparse
 import ctypes
@@ -33,8 +36,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+import config
+import fix
 from transformers.models.sam3 import Sam3Model, Sam3Processor
-from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, Sam3SinePositionEmbedding, Sam3ViTRotaryEmbedding
 
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -44,39 +48,7 @@ MASK_SIZE = 36
 PATCH = 14
 
 
-_TRAIN_GRID = 72
-BOX_SIZE_FIX = True
-
-
-def _get_coords_denom_fix(self, height, width, dtype, device):
-    coords_h = (torch.arange(0, height, device=device, dtype=torch.float32) / (height - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
-    coords_w = (torch.arange(0, width, device=device, dtype=torch.float32) / (width - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
-    return coords_h, coords_w
-
-
-_decoder_forward, _encode_boxes = Sam3DetrDecoder.forward, Sam3SinePositionEmbedding.encode_boxes
-
-
-def _decoder_forward_size_fix(self, *args, **kwargs):
-    shapes = kwargs.get("spatial_shapes")
-    self.position_encoding.cells = (int(shapes[0, 0]), int(shapes[0, 1])) if BOX_SIZE_FIX and shapes is not None else None
-    return _decoder_forward(self, *args, **kwargs)
-
-
-def _encode_boxes_in_cells(self, boxes):
-    cells = getattr(self, "cells", None)
-    if cells:
-        boxes = boxes * boxes.new_tensor([1.0, 1.0, cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID])
-    return _encode_boxes(self, boxes)
-
-
-Sam3DetrDecoder._get_coords = _get_coords_denom_fix
-Sam3DetrDecoder.forward = _decoder_forward_size_fix
-Sam3SinePositionEmbedding.encode_boxes = _encode_boxes_in_cells
-
-
-PRUNE_VIT = (("mlp", 27), ("mlp", 26), ("attention", 24), ("attention", 22), ("mlp", 25), ("mlp", 20), ("mlp", 19), ("mlp", 31), ("attention", 26), ("attention", 25),
-             ("mlp", 24), ("mlp", 30), ("attention", 28), ("attention", 23), ("attention", 29), ("mlp", 29))
+PRUNE_VIT = ()
 
 
 class Zero(nn.Module):
@@ -127,19 +99,7 @@ class _VisionEncoder(nn.Module):
         self.Hp, self.Wp = Hp, Wp
         D = bb.config.hidden_size
 
-        for layer in self.layers:
-            if getattr(layer, "window_size", 0) != 0:
-                continue
-            cfg = getattr(layer, "config", bb.config)
-            scale = cfg.window_size / Hp
-            if hasattr(layer, "position_ids"):
-                hh, ww = torch.meshgrid(torch.arange(Hp), torch.arange(Wp), indexing="ij")
-                pos = torch.stack([ww.flatten(), hh.flatten()], dim=-1) * scale
-                layer.position_ids = pos.to(device)
-            else:
-                layer.rotary_emb = Sam3ViTRotaryEmbedding(
-                    cfg, end_x=Hp, end_y=Wp, scale=scale
-                ).to(device)
+        fix.apply_vit(bb, Hp, Wp, device)
 
         orig = bb.embeddings.position_embeddings.data
         n0   = int(orig.shape[1] ** 0.5)
@@ -370,14 +330,6 @@ class TextEncoderWrapper(nn.Module):
         return self.text_projection(text_outputs.last_hidden_state), attention_mask > 0
 
 
-def normalize_class(cls):
-    """Only used for the engine folder name (paths can't contain spaces):
-    'blue bus' and 'blue-bus' both map to 'blue-bus'. The prompt sent to the
-    model and labels.txt keep the original text as typed (raw arg, may
-    contain spaces)."""
-    return "-".join(cls.strip().split())
-
-
 def encode_concepts(model, processor, classes):
     print(f"[Encode] {len(classes)} class(es): {classes}")
     embeds, masks = [], []
@@ -508,27 +460,23 @@ def free_memory():
     ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 
-def _prune_tag(args):
-    return "_pruned" if args.prune else ""
-
-
 def load(args):
     token = os.environ.get("HF_TOKEN")
     t0 = time.perf_counter()
     print(f"[Load] {args.checkpoint} ...")
     model = Sam3Model.from_pretrained(args.checkpoint, token=token).to(args.device).eval()
     processor = Sam3Processor.from_pretrained(args.checkpoint, token=token)
-    if args.prune:
+    if PRUNE_VIT:
         for attr, k in PRUNE_VIT:
             setattr(model.vision_encoder.backbone.layers[k], attr, Zero(pair=attr == "attention"))
-        print(f"[Prune] WARNING: {len(PRUNE_VIT)} ViT sub-blocks are left out: about 20% faster, precision and recall slightly lower")
+        print(f"[Prune] WARNING: {len(PRUNE_VIT)} ViT sub-blocks are left out: " + ", ".join(f"{a}:{k}" for a, k in PRUNE_VIT))
     print(f"[Load] {time.perf_counter() - t0:.1f}s")
     return model, processor
 
 
 def export_set_classes(args):
-    assert args.classes, "--mode set-classes needs --classes"
-    out_dir = args.output_dir or os.path.join(ROOT, "weight", f"sam3_{args.imgsz}_set-classes_" + "_".join(normalize_class(c) for c in args.classes) + _prune_tag(args))
+    assert args.classes, "set-classes needs classes (in the config or --set classes=a,b)"
+    out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     model, processor = load(args)
@@ -550,15 +498,15 @@ def export_set_classes(args):
 
     generate_ds_config(args.classes, engine_path, Hm, Wm)
     if not args.skip_trt:
-        S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch or 16
+        S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
 
 
 def export_open_text(args):
-    out_dir = args.output_dir or os.path.join(ROOT, "weight", f"sam3_{args.imgsz}_open-text" + _prune_tag(args))
+    out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     model, processor = load(args)
-    S, K, B = args.imgsz, args.k_max, args.max_batch or 4
+    S, K, B = args.imgsz, args.k_max, args.max_batch
 
     text_wrapper = TextEncoderWrapper(model).to(args.device).eval()
     dummy_prompt = processor(text="dog", return_tensors="pt")
@@ -602,7 +550,7 @@ def export_open_text(args):
 
 def export_prompt_free(args):
     from transformers.models.sam3_tracker import Sam3TrackerModel
-    out_dir = args.output_dir or os.path.join(ROOT, "weight", f"sam3_{args.imgsz}_prompt-free")
+    out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     print(f"[Load] {args.checkpoint} (tracker) ...")
@@ -623,30 +571,23 @@ def export_prompt_free(args):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", required=True, choices=["set-classes", "open-text", "prompt-free"])
-    p.add_argument("--classes", nargs="+", help="set-classes: class names (kept as typed for the prompt; the engine folder name replaces spaces with '-')")
-    p.add_argument("--checkpoint", default="facebook/sam3")
-    p.add_argument("--imgsz", type=int, default=420, help="square; trimmed down to a multiple of 14 (the patch size)")
-    p.add_argument("--opset", type=int, default=17)
-    p.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="cpu: the FP32 model (3.4 GB) does not fit a 4 GB GPU")
-    p.add_argument("--min-batch", type=int, default=1, help="set-classes")
-    p.add_argument("--opt-batch", type=int, default=4, help="set-classes")
-    p.add_argument("--max-batch", type=int, help="max batch = max cameras (default: 16 for set-classes, 4 for open-text)")
-    p.add_argument("--k-max", type=int, default=5, help="open-text: class slots per camera baked into vision_decoder.engine; must match deepstream/sam3open_text.K_MAX")
-    p.add_argument("--grid-stride", type=int, default=2, help="prompt-free: one point every this many patches, in both directions (2 -> 225 points, 675 masks at 420)")
-    p.add_argument("--prune", action="store_true",
-                   help="set-classes, open-text: leave 16 ViT sub-blocks out: about 20%% faster, precision and recall slightly lower; adds _pruned to the engine folder")
+    p.add_argument("config", help="export config, e.g. configs/set_classes.txt")
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a key of [export], e.g. --set classes=truck,car --set fix=false")
     p.add_argument("--skip-trt", action="store_true", help="only write the ONNX files")
-    p.add_argument("--trt-args", default="", help='extra trtexec flags, e.g. "--memPoolSize=workspace:1536 --builderOptimizationLevel=1" on low-RAM machines')
-    p.add_argument("--output-dir", help="default: weight/sam3_{imgsz}_{mode}[_{classes}]/")
-    return p.parse_args()
+    p.add_argument("--output-dir", help="default: weight/sam3_{imgsz}_{mode}[_{classes}][_pruned][_stock]/")
+    a = p.parse_args()
+    cfg = config.read(a.config, a.set)
+    return types.SimpleNamespace(cfg=cfg, skip_trt=a.skip_trt, output_dir=a.output_dir, **{k: v for k, v in cfg.items() if k != "path"})
 
 
 def main():
+    global PRUNE_VIT
     args = parse_args()
-    if args.imgsz % PATCH:
-        print(f"[Args] WARNING: imgsz {args.imgsz} is not a multiple of {PATCH}, using {args.imgsz // PATCH * PATCH}")
-        args.imgsz -= args.imgsz % PATCH
+    fix.set_fix(args.fix)
+    PRUNE_VIT = args.prune
+    if not args.fix:
+        print("[Config] fix = false: stock SAM3 (no box patches, 24-patch windows padded, global RoPE squeezed into the trained span)")
+    assert not (PRUNE_VIT and args.mode == "prompt-free"), "prune is for set-classes and open-text"
     {"set-classes": export_set_classes, "open-text": export_open_text, "prompt-free": export_prompt_free}[args.mode](args)
 
 
