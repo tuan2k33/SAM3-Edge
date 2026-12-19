@@ -16,7 +16,6 @@ __pycache__/
 
 # datasets and rendered results
 test/data
-research/coco_vis/
 
 # local
 .env
