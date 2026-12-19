@@ -12,9 +12,13 @@ and is not in the runtime data path. (2)+(3) ARE both in the runtime data
 path for deepstream/ds9_open_text.py (open-text): (3) runs inside nvinfer
 every inferred frame, (2) runs in Python only when a prompt changes.
 
-Usage (from the repo root): python3 test/bench_stages.py [--imgsz 420] [--batch 1 2 4]
+Usage (from the repo root): python3 tools/bench.py [--imgsz 420] [--batch 1 2 4]
+
+--engines A B ...: only time these engines instead, at every --batch, --rounds times, each run started once the GPU is under --cool C
+(this laptop throttles above ~75 C; timings right after builds are wrong).
 """
 import argparse
+import subprocess
 import time
 
 import tensorrt as trt
@@ -98,13 +102,35 @@ def bench_decode_fps(rtsp_url, seconds=8):
     return (n1 - n0) / elapsed
 
 
+def gpu_temp():
+    return float(subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                                capture_output=True, text=True).stdout.split()[0])
+
+
+def bench_cool(engines, batches, rounds, cool):
+    for rnd in range(1, rounds + 1):
+        for path in engines:
+            for b in batches:
+                while gpu_temp() >= cool:
+                    time.sleep(10)
+                t0 = gpu_temp()
+                ms, _, _ = bench_engine(path, b)
+                print(f"round {rnd} {path} batch {b}: {ms:.1f} ms  GPU {t0:.0f}->{gpu_temp():.0f} C", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--imgsz", type=int, default=420)
     ap.add_argument("--batch", type=int, nargs="+", default=[1, 2, 4])
     ap.add_argument("--rtsp", default="rtsp://localhost:8554/cam0")
     ap.add_argument("--skip-decode", action="store_true")
+    ap.add_argument("--engines", nargs="+")
+    ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--cool", type=float, default=62)
     args = ap.parse_args()
+    if args.engines:
+        bench_cool(args.engines, args.batch, args.rounds, args.cool)
+        return
 
     print(f"{'='*70}\n1) DECODE FPS (NVDEC, real pipeline, no nvinfer)\n{'='*70}")
     if args.skip_decode:
