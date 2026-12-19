@@ -15,13 +15,10 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
+sys.path.insert(0, _ROOT)
+import config
+
 EXPORT = os.path.join(_ROOT, "export.py")
-WEIGHT_DIR = os.path.join(_ROOT, "weight")
-
-
-def normalize_class(cls):
-    """Same convention as export.py: strip spaces, join with '-' (for the folder name)."""
-    return "-".join(cls.strip().split())
 
 
 def union_classes(camera_prompts):
@@ -43,28 +40,24 @@ def union_classes(camera_prompts):
     return union_sorted, cam_to_cls_ids
 
 
-def engine_dir_for(union_classes_sorted, imgsz=1008):
-    suffix = "_".join(normalize_class(c) for c in union_classes_sorted)
-    return os.path.join(WEIGHT_DIR, f"sam3_{imgsz}_set-classes_{suffix}")
+def engine_dir_for(union_classes_sorted, export_cfg):
+    return config.engine_dir(export_cfg, union_classes_sorted)
 
 
 def is_spec_ready(engine_dir):
     return os.path.exists(os.path.join(engine_dir, "sam3.engine"))
 
 
-def ensure_spec(union_classes_sorted, imgsz=1008, device="cuda"):
-    """Return engine_dir, building it via export.py if not already present.
-    Does NOT bake anything export.py doesn't already do -- this is just
-    check-or-build logic plus a naming convention keyed on the union."""
-    engine_dir = engine_dir_for(union_classes_sorted, imgsz)
+def ensure_spec(union_classes_sorted, export_cfg):
+    """Return engine_dir, building it via export.py with the export config (classes = the union) if not already present."""
+    engine_dir = engine_dir_for(union_classes_sorted, export_cfg)
     if is_spec_ready(engine_dir):
         print(f"[spec_cache] already available: {engine_dir}")
         return engine_dir
 
     print(f"[spec_cache] not yet specialized, building: classes={union_classes_sorted} "
-          f"imgsz={imgsz} ...")
-    cmd = [sys.executable, EXPORT, "--mode", "set-classes", "--classes", *union_classes_sorted,
-           "--imgsz", str(imgsz), "--device", device]
+          f"from {export_cfg['path']} ...")
+    cmd = [sys.executable, EXPORT, export_cfg["path"], "--set", "classes=" + ",".join(union_classes_sorted)]
     subprocess.run(cmd, check=True, cwd=_ROOT)
 
     if not is_spec_ready(engine_dir):
@@ -83,5 +76,5 @@ if __name__ == "__main__":
     union, cam_map = union_classes(camera_prompts)
     print("union classes:", union)
     print("cam -> cls_ids:", cam_map)
-    engine_dir = ensure_spec(union, imgsz=504)
+    engine_dir = engine_dir_for(union, config.read(os.path.join(_ROOT, "configs", "set_classes.txt")))
     print("engine_dir:", engine_dir)

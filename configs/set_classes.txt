@@ -1,0 +1,13 @@
+[export]
+mode = set-classes
+imgsz = 420
+fix = true
+classes = person
+checkpoint = facebook/sam3
+opset = 17
+device = cpu
+min_batch = 1
+opt_batch = 4
+max_batch = 16
+trt_args =
+prune =

@@ -1,10 +1,10 @@
 """Run a prompt-free engine on one image, post-process on the host, draw the result.
-    python test/infer_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 test/bus.jpg out.jpg [--min-area 0.003] [--max-area 1.0]
+    python test/infer_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 test/bus.jpg out.jpg [--min-area 0.003] [--max-area 1.0]   (defaults: min_area, max_area of configs/prompt_free.txt)
 
 The engine returns one mask per grid point. `postprocess` is what a consumer should do with them (the same job as SAM2's automatic mask generator, other filters):
 drop masks under --min-area (fraction of the frame), NMS by mask IoU with the largest mask first, drop masks that lie >= 90% inside a kept larger one, then drop masks over
 --max-area (off by default; big masks first gather their parts, then leave). No score filter: the tracker's predicted IoU ranks parts above whole objects."""
-import argparse
+import argparse, os, sys
 
 import cv2, numpy as np, tensorrt as trt, torch, torch.nn.functional as F
 
@@ -50,8 +50,15 @@ class Engine:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("engine"); p.add_argument("imgsz", type=int); p.add_argument("image"); p.add_argument("out")
-    p.add_argument("--min-area", type=float, default=0.003); p.add_argument("--max-area", type=float, default=1.0)
+    p.add_argument("--config", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "configs", "prompt_free.txt"),
+                   help="min_area and max_area defaults come from its [export] section")
+    p.add_argument("--min-area", type=float); p.add_argument("--max-area", type=float)
     a = p.parse_args()
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import config
+    cfg = config.read(a.config)
+    a.min_area = cfg["min_area"] if a.min_area is None else a.min_area
+    a.max_area = cfg["max_area"] if a.max_area is None else a.max_area
     bgr = cv2.imread(a.image); H, W = bgr.shape[:2]
     det, mk = Engine(a.engine, a.imgsz)(bgr)
     keep = postprocess(det, mk, a.min_area, a.max_area)

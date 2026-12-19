@@ -12,7 +12,8 @@ config-file-path -- no GStreamer restart.
 
 Reads all settings from config.txt (or $DS_CONFIG override):
   [sources]  urls           -- one RTSP url per line, in camera-index order
-  [model]    imgsz          -- shared by every camera (one engine)
+  [model]    export         -- the export config (path relative to this file, e.g. ../configs/set_classes.txt):
+                               imgsz, fix, prune... of the shared engine; its classes are replaced by the union
              classes, conf  -- fallback prompt/threshold for cameras with
                                 no own [camN] section
   [camN]     classes         -- optional per-camera prompt override
@@ -37,10 +38,11 @@ import time
 from pathlib import Path
 
 _HERE = Path(__file__).parent
-sys.path.insert(0, str(_HERE))
+sys.path[:0] = [str(_HERE), str(_HERE.parent)]
 
 from pyservicemaker import Pipeline, BatchMetadataOperator, Probe
 
+import config
 import spec_cache
 
 TRACKER_LIB = os.environ.get("DS_ROOT", "/opt/nvidia/deepstream/deepstream") + "/lib/libnvds_nvmultiobjecttracker.so"
@@ -65,8 +67,8 @@ def read_config():
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG_PATH)
     sources = [s.strip() for s in cfg.get("sources", "urls").strip().splitlines() if s.strip()]
-    imgsz = cfg.getint("model", "imgsz", fallback=1008)
-    imgsz -= imgsz % 14
+    assert not cfg.has_option("model", "imgsz"), "[model] imgsz moved to the export config ([model] export = ../configs/set_classes.txt)"
+    ecfg = config.read(config.resolve(cfg.get("model", "export", fallback="../configs/set_classes.txt"), CONFIG_PATH))
     conf = cfg.getfloat("model", "conf", fallback=0.4)
     default_classes = [c.strip() for c in cfg.get("model", "classes", fallback="object").split(",") if c.strip()]
 
@@ -85,7 +87,7 @@ def read_config():
         run_seconds=cfg.getint("pipeline", "run_seconds", fallback=0),
         output_file=cfg.get("pipeline", "output_file", fallback=""),
     )
-    return sources, imgsz, conf, camera_prompts, pcfg
+    return sources, ecfg, conf, camera_prompts, pcfg
 
 
 def patch_infer_config(engine_dir, batch_size, conf, num_classes):
@@ -230,7 +232,7 @@ def build_pipeline(sources, width, height, infer_interval, infer_config, flt, ou
     return p
 
 
-def watcher_thread(imgsz, conf, n_cams, pipeline, flt, active_union_box, stop_event):
+def watcher_thread(ecfg, conf, n_cams, pipeline, flt, active_union_box, stop_event):
     """Polls config.txt's mtime. On change: re-reads per-camera prompts,
     recomputes the union; if it DIFFERS from the active union -> ensure_spec
     (build if missing) -> patch config_infer.txt -> nvinfer.set({"config-
@@ -267,7 +269,7 @@ def watcher_thread(imgsz, conf, n_cams, pipeline, flt, active_union_box, stop_ev
 
         t0 = time.time()
         try:
-            engine_dir = spec_cache.ensure_spec(union, imgsz=imgsz)
+            engine_dir = spec_cache.ensure_spec(union, ecfg)
         except Exception as e:
             print(f"[watcher] engine build failed: {e}", flush=True)
             continue
@@ -284,7 +286,7 @@ def watcher_thread(imgsz, conf, n_cams, pipeline, flt, active_union_box, stop_ev
 
 
 def main():
-    sources, imgsz, conf, camera_prompts, pcfg = read_config()
+    sources, ecfg, conf, camera_prompts, pcfg = read_config()
     if not sources:
         sys.exit("ERROR: config.txt [sources]/urls is empty")
 
@@ -292,7 +294,8 @@ def main():
     print(f"[ds9] {len(sources)} cams  prompts={camera_prompts}")
     print(f"[ds9] union (shared engine): {union}  cam->cls_id: {cam_map}")
 
-    engine_dir = spec_cache.ensure_spec(union, imgsz=imgsz)
+    engine_dir = spec_cache.ensure_spec(union, ecfg)
+    config.check_engine(os.path.join(engine_dir, "sam3.engine"), ecfg)
     infer_config = patch_infer_config(engine_dir, len(sources), conf, len(union))
     print(f"[ds9] engine: {engine_dir}")
 
@@ -331,7 +334,7 @@ def main():
 
     threading.Thread(target=_run, daemon=True).start()
     watcher = threading.Thread(target=watcher_thread, daemon=True, args=(
-        imgsz, conf, len(sources), pipeline, flt, active_union_box, stop_watcher))
+        ecfg, conf, len(sources), pipeline, flt, active_union_box, stop_watcher))
     watcher.start()
 
     t0 = time.time()

@@ -1,0 +1,11 @@
+[export]
+mode = open-text
+imgsz = 420
+fix = true
+k_max = 5
+checkpoint = facebook/sam3
+opset = 17
+device = cpu
+max_batch = 4
+trt_args =
+prune =

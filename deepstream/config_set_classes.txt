@@ -4,7 +4,7 @@ urls =
     rtsp://cam1
 
 [model]
-imgsz = 420
+export = ../configs/set_classes.txt
 classes = truck, car
 conf = 0.4
 

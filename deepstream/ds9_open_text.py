@@ -14,22 +14,23 @@ through the DETR decoder; detections carry the slot index as cls_id. No
 engine rebuild when a prompt changes.
 
 Prompts are hot-reloadable: edit config.txt while running and the pipeline
-re-encodes any new prompt (../weight/sam3_{imgsz}_open-text/text_encoder.engine,
+re-encodes any new prompt (text_encoder.engine of the export config's engine folder,
 via sam3open_text.py), rewrites the snapshot files, and reloads nvinfer's
 context via config-file-path set() (SAME path -- this re-triggers
 NvDsInferInitializeInputLayers, verified empirically) -- no GStreamer
 restart, and unlike the set-classes hot-reload, no TensorRT engine rebuild at
 all, since the engine itself never changes.
 
-Limit: at most K_MAX different classes over all cameras (sam3open_text.K_MAX, baked into the
-engine at export time via export.py --mode open-text --k-max); decoder cost is paid for all
-K_MAX slots of every camera whether used or not.
+Limit: at most K_MAX different classes over all cameras (k_max of the export config, baked into the
+engine at export time); decoder cost is paid for all K_MAX slots of every camera whether used or not.
+The camera limit is the engine's max batch (max_batch of the export config).
 
 Reads all settings from config.txt (or $DS_CONFIG override):
   [sources]  urls          -- one RTSP url per line, in camera-index order
   [camN]     prompt         -- that camera's classes, comma-separated (required)
   [model]    conf           -- score threshold
-             imgsz          -- must match the exported engine (default 1008)
+             export         -- the export config (path relative to this file, e.g. ../configs/open_text.txt):
+                               imgsz, k_max, max_batch, fix, prune of the engine
   [pipeline] width, height, infer_interval, run_seconds, output_file
 
 Usage:
@@ -47,25 +48,28 @@ import time
 from pathlib import Path
 
 _HERE = Path(__file__).parent
-sys.path.insert(0, str(_HERE))
+sys.path[:0] = [str(_HERE), str(_HERE.parent)]
 
 from pyservicemaker import Pipeline, BatchMetadataOperator, Probe
 
+import config
 import sam3open_text
 
 TRACKER_LIB = os.environ.get("DS_ROOT", "/opt/nvidia/deepstream/deepstream") + "/lib/libnvds_nvmultiobjecttracker.so"
 CONFIG_PATH = Path(os.environ.get("DS_CONFIG", str(_HERE / "config_open_text.txt")))
 
 
-def _config_imgsz():
+def _export_config():
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG_PATH)
-    imgsz = cfg.getint("model", "imgsz", fallback=1008)
-    return imgsz - imgsz % 14
+    assert not cfg.has_option("model", "imgsz"), "[model] imgsz moved to the export config ([model] export = ../configs/open_text.txt)"
+    return config.read(config.resolve(cfg.get("model", "export", fallback="../configs/open_text.txt"), CONFIG_PATH))
 
 
-IMGSZ = _config_imgsz()
-OPEN_DIR = sam3open_text.open_dir_for(IMGSZ)
+ECFG = _export_config()
+IMGSZ = ECFG["imgsz"]
+sam3open_text.K_MAX, sam3open_text.MAX_SOURCES = ECFG["k_max"], ECFG["max_batch"]
+OPEN_DIR = os.environ.get("SAM3OPEN_DIR") or config.engine_dir(ECFG)
 VISION_ENGINE = os.path.join(OPEN_DIR, "vision_decoder.engine")
 LIB_PATH = str(_HERE / "libnvdsinfer_sam3.so")
 INFER_CONFIG_PATH = os.path.join(OPEN_DIR, "config_infer.txt")
@@ -88,7 +92,7 @@ def read_config():
     sources = [s.strip() for s in cfg.get("sources", "urls").strip().splitlines() if s.strip()]
     if len(sources) > sam3open_text.MAX_SOURCES:
         sys.exit(f"ERROR: {len(sources)} cameras > MAX_SOURCES={sam3open_text.MAX_SOURCES} "
-                  f"(vision_decoder.engine's max batch -- rebuild with a bigger --max-batch to raise this)")
+                  f"(vision_decoder.engine's max batch -- re-export with a bigger max_batch in the export config)")
     conf = cfg.getfloat("model", "conf", fallback=0.3)
 
     camera_prompts = {}
@@ -102,7 +106,7 @@ def read_config():
     union = sam3open_text.union_classes(camera_prompts)
     if len(union) > sam3open_text.K_MAX:
         sys.exit(f"ERROR: the cameras ask for {len(union)} different classes {union} > K_MAX={sam3open_text.K_MAX} "
-                  f"(vision_decoder.engine's class slots, shared by all cameras -- re-export with a bigger --k-max)")
+                  f"(vision_decoder.engine's class slots, shared by all cameras -- re-export with a bigger k_max in the export config)")
 
     pcfg = dict(
         width=cfg.getint("pipeline", "width", fallback=1280),
@@ -319,6 +323,7 @@ def main():
         sys.exit("ERROR: config.txt [sources]/urls is empty")
 
     print(f"[open] {len(sources)} cams  prompts={camera_prompts}")
+    config.check_engine(VISION_ENGINE, ECFG)
 
     encoder = sam3open_text.TextEncoder(os.path.join(OPEN_DIR, "text_encoder.engine"))
     sam3open_text.write_snapshot(encoder, sam3open_text.union_classes(camera_prompts))

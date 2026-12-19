@@ -2,7 +2,7 @@
 Text-encoder + non-image-input-snapshot helper for the open-text + DeepStream
 pipeline (ds9_open_text.py).
 
-Runs ../weight/sam3_{imgsz}_open-text/text_encoder.engine directly via TensorRT --
+Runs the open-text engine folder's text_encoder.engine directly via TensorRT --
 NOT through nvinfer, which only ever runs the vision decoder. The text
 encoder runs once per unique prompt (cached), here in Python, and the
 result is written into two flat snapshot files that
@@ -16,10 +16,9 @@ Every row holds the same K slots: slot k = the k-th class of the union of all ca
 prompt is a comma-separated class list; the pipeline keeps each camera's own classes by cls_id). Unused slots
 stay zero: a slot whose mask is all zero scores 0 inside the graph, so it never produces detections.
 
-MAX_SOURCES must match vision_decoder.engine's max optimization-profile
-batch (currently 4 -- see export.py --mode open-text / the --max-batch used at
-trtexec build time). Rebuild the engine with a larger max batch to raise
-the camera limit.
+MAX_SOURCES and K_MAX are vision_decoder.engine's max optimization-profile
+batch and class slots: ds9_open_text.py sets both from the export config
+(max_batch, k_max); the values below are only the defaults of configs/open_text.txt.
 """
 import os
 
@@ -27,18 +26,11 @@ import numpy as np
 import torch
 import tensorrt as trt
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_ROOT = os.path.dirname(_HERE)
-WEIGHT_DIR = os.path.join(_ROOT, "weight")
 
 MAX_SOURCES = 4
 K_MAX = 5
 CTX_LEN = 32
 FEAT_DIM = 256
-
-
-def open_dir_for(imgsz):
-    return os.environ.get("SAM3OPEN_DIR") or os.path.join(WEIGHT_DIR, f"sam3_{imgsz}_open-text")
 
 
 SNAPSHOT_FEATURES = "/dev/shm/sam3open_text_features.bin"

@@ -1,0 +1,11 @@
+[export]
+mode = prompt-free
+imgsz = 420
+fix = true
+grid_stride = 2
+min_area = 0.003
+max_area = 1.0
+checkpoint = facebook/sam3
+opset = 17
+device = cpu
+trt_args =

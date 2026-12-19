@@ -11,7 +11,7 @@ prompt = car, person
 
 [model]
 conf = 0.3
-imgsz = 420
+export = ../configs/open_text.txt
 
 [pipeline]
 width = 1280
