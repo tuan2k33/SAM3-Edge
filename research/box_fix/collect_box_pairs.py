@@ -14,7 +14,7 @@ clipped to the image, a true fp16 model. A GT box is paired with the best-IoU un
   orig        original grid arange(0,H)/H
   <number>    grid arange(0,H)/(H-1) * number   (a fraction like 71/72 is accepted; 1.0 = grid ending at 1.0)
   cell        original grid, deltas scaled by H/72 before the 8x + log2 encoding (distances in units of cells)
-  prod        the fixes as shipped in export.py (grid 71/72 + the size fix = sineqwh+71/72)
+  prod        the fixes as shipped in fix.py (grid 71/72 + the size fix = sineqwh+71/72)
   <enc>+<grid>  a decoder patch plus a grid variant, e.g. sineq1.2+71/72 (enc part: sineq<a>, grid part: orig or a cap)
   wbias_<dcx>_<dcy>_<dw>_<dh>  weight edit, no code patch: adds the four numbers to the output bias of the shared box-refinement
               head (model.detr_decoder.box_head.layer3), e.g. wbias_0_0_0.04_0.02+71/72 ('+' joins a grid variant)
@@ -30,7 +30,7 @@ clipped to the image, a true fp16 model. A GT box is paired with the best-IoU un
               feature map is cropped to the content (c/14 cells) and the decoder runs with the geometry of that
               smaller grid (grid, sine position, RPB at H=c/14), boxes normalised to the content
 
-Run from the repo root:  HF_TOKEN=... python research/collect_box_pairs.py --sizes 420 --variants orig,71/72,cell
+Run from the repo root:  HF_TOKEN=... python research/box_fix/collect_box_pairs.py --sizes 420 --variants orig,71/72,cell
 Needs coco128 in test/data/coco128 (git-ignored): the ultralytics coco128 dataset (images/ + labels/).
 """
 import argparse, collections, glob, importlib.util, json, math, os, sys
@@ -38,16 +38,16 @@ import cv2, numpy as np, torch
 import torch.nn.functional as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, ".."))
-import export as E
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import export as E, fix
 OE = E
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, box_cxcywh_to_xyxy
 
 SHIPPED_COORDS = Sam3DetrDecoder._get_coords
-E.BOX_SIZE_FIX = False
+fix.BOX_SIZE_FIX = False
 ap = argparse.ArgumentParser()
-ap.add_argument("--coco", default=os.path.join(HERE, "..", "test", "data", "coco128"))
+ap.add_argument("--coco", default=os.path.join(HERE, "..", "..", "test", "data", "coco128"))
 ap.add_argument("--sizes", default="420")
 ap.add_argument("--variants", default="orig")
 ap.add_argument("--nimg", type=int, default=64)
@@ -177,11 +177,11 @@ def forward_encpad(w, x, tf, tm, content):
 
 def set_variant(v):
     Sam3DetrDecoder._get_rpb_matrix = ORIG_RPB
-    E.BOX_SIZE_FIX = False
+    fix.BOX_SIZE_FIX = False
     Sam3DetrDecoder._get_coords = orig_grid
     if v == "prod":
         Sam3DetrDecoder._get_coords = SHIPPED_COORDS
-        E.BOX_SIZE_FIX = True
+        fix.BOX_SIZE_FIX = True
         return
     if v == "frame72":
         Sam3DetrDecoder._get_rpb_matrix = _rpb_cell_units
