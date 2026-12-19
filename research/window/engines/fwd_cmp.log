@@ -1,0 +1,8 @@
+fwd_prev.npz 280:fix:auto:one vs fwd_new.npz 280:setfix1:-:-: bit-identical True
+fwd_prev.npz 420:fix:auto:one vs fwd_new.npz 420:setfix1:-:-: bit-identical True
+fwd_prev.npz 588:fix:auto:one vs fwd_new.npz 588:setfix1:-:-: bit-identical True
+fwd_prev.npz 700:fix:auto:one vs fwd_new.npz 700:setfix1:-:-: bit-identical True
+fwd_prewin.npz 420:stock:-:- vs fwd_new.npz 420:setfix0:-:-: bit-identical True
+fwd_prewin.npz 588:stock:-:- vs fwd_new.npz 588:setfix0:-:-: bit-identical True
+fwd_prewin.npz 420:fix:-:- vs fwd_new.npz 420:fix:24:interp: bit-identical True
+fwd_prewin.npz 588:fix:-:- vs fwd_new.npz 588:fix:24:interp: bit-identical True

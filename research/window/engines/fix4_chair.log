@@ -1,0 +1,20 @@
+1000 images, 391 labelled chair, score threshold 0.5, boxes in a 420 frame
+
+420 sam3_420_set-classes_person_car_chair_cup_dog_stock
+  recall 0.402 (157/391)  precision 0.388 (248 wrong of 405)  AP@0.5 0.331
+  matched 157: width -16.5% height -9.9% IoU 0.706 | >=2%: width -14.0% height -8.8% IoU 0.739
+  by label width: 0-14: 0/57 -  14-28: 10/83 -32% 0.57  28-56: 46/113 -23% 0.63  56-112: 75/101 -13% 0.73  112-: 26/37 -9% 0.83
+420 sam3_420_set-classes_person_car_chair_cup_dog_boxonly
+  recall 0.519 (203/391)  precision 0.515 (191 wrong of 394)  AP@0.5 0.479
+  matched 203: width -7.0% height -4.1% IoU 0.776 | >=2%: width -3.8% height -1.8% IoU 0.834
+  by label width: 0-14: 3/57 -25% 0.65  14-28: 29/83 -12% 0.68  28-56: 72/113 -10% 0.73  56-112: 73/101 -3% 0.83  112-: 26/37 -2% 0.87
+  same object (430 ref boxes): mean -0.129 median -0.024 worst 10% -0.515 worst -0.854; under 0.5: 92 (26.8%, 18 labelled); gone 87 (3 labelled)
+  new boxes 131: 35 real, 28 ref had lower (no label), 68 invented
+  AP@0.5 minus the reference: +0.148, paired bootstrap 95% [+0.097, +0.200] (1000 resamples)
+420 sam3_420_set-classes_person_car_chair_cup_dog
+  recall 0.512 (200/391)  precision 0.509 (193 wrong of 393)  AP@0.5 0.483
+  matched 200: width -6.6% height -4.2% IoU 0.777 | >=2%: width -4.1% height -1.5% IoU 0.839
+  by label width: 0-14: 4/57 -25% 0.65  14-28: 30/83 -8% 0.66  28-56: 68/113 -10% 0.73  56-112: 73/101 -3% 0.84  112-: 25/37 -3% 0.88
+  same object (430 ref boxes): mean -0.145 median -0.040 worst 10% -0.513 worst -0.760; under 0.5: 111 (33.6%, 32 labelled); gone 100 (2 labelled)
+  new boxes 162: 46 real, 47 ref had lower (no label), 69 invented
+  AP@0.5 minus the reference: +0.152, paired bootstrap 95% [+0.099, +0.207] (1000 resamples)

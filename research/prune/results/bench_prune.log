@@ -1,0 +1,16 @@
+round 1 sam3_420_set-classes_person batch 1: 67.9 ms  temp 61->73 C
+round 1 sam3_420_set-classes_person batch 4: 229.7 ms  temp 61->76 C
+round 1 sam3_420_set-classes_person_pruned batch 1: 53.8 ms  temp 62->73 C
+round 1 sam3_420_set-classes_person_pruned batch 4: 176.8 ms  temp 61->75 C
+round 1 sam3_420_set-classes_person_car_chair_cup_dog batch 1: 89.8 ms  temp 61->73 C
+round 1 sam3_420_set-classes_person_car_chair_cup_dog batch 4: 321.7 ms  temp 61->76 C
+round 1 sam3_420_set-classes_person_car_chair_cup_dog_pruned batch 1: 76.0 ms  temp 62->74 C
+round 1 sam3_420_set-classes_person_car_chair_cup_dog_pruned batch 4: 269.8 ms  temp 60->71 C
+round 2 sam3_420_set-classes_person batch 1: 68.8 ms  temp 62->73 C
+round 2 sam3_420_set-classes_person batch 4: 225.4 ms  temp 61->75 C
+round 2 sam3_420_set-classes_person_pruned batch 1: 53.9 ms  temp 61->72 C
+round 2 sam3_420_set-classes_person_pruned batch 4: 178.4 ms  temp 60->74 C
+round 2 sam3_420_set-classes_person_car_chair_cup_dog batch 1: 88.4 ms  temp 60->69 C
+round 2 sam3_420_set-classes_person_car_chair_cup_dog batch 4: 317.0 ms  temp 59->70 C
+round 2 sam3_420_set-classes_person_car_chair_cup_dog_pruned batch 1: 74.6 ms  temp 61->72 C
+round 2 sam3_420_set-classes_person_car_chair_cup_dog_pruned batch 4: 269.6 ms  temp 60->74 C

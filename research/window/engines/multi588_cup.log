@@ -1,0 +1,13 @@
+1000 images, 185 labelled cup, score threshold 0.5, boxes in a 420 frame
+
+588 sam3_588_set-classes_person_car_chair_cup_dog
+  recall 0.773 (143/185)  precision 0.567 (109 wrong of 252)  AP@0.5 0.753
+  matched 143: width -6.8% height -3.9% IoU 0.811 | >=2%: width -2.5% height -0.0% IoU 0.910
+  by label width: 0-14: 22/52 -13% 0.65  14-28: 47/53 -9% 0.77  28-56: 41/46 -5% 0.86  56-112: 24/24 -2% 0.92  112-: 9/10 -1% 0.95
+588 sam3_588_set-classes_person_car_chair_cup_dog_win14
+  recall 0.762 (141/185)  precision 0.585 (100 wrong of 241)  AP@0.5 0.736
+  matched 141: width -6.9% height -3.8% IoU 0.810 | >=2%: width -2.9% height +0.2% IoU 0.910
+  by label width: 0-14: 22/52 -12% 0.65  14-28: 43/53 -10% 0.76  28-56: 42/46 -6% 0.85  56-112: 24/24 -2% 0.92  112-: 10/10 -1% 0.95
+  same object (252 ref boxes): mean -0.061 median -0.023 worst 10% -0.209 worst -0.557; under 0.5: 41 (16.5%, 9 labelled); gone 3 (0 labelled)
+  new boxes 34: 6 real, 28 ref had lower (no label), 0 invented
+  AP@0.5 minus the reference: -0.017, paired bootstrap 95% [-0.046, +0.013] (1000 resamples)

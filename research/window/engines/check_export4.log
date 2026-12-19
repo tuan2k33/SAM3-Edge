@@ -1,0 +1,6 @@
+420 old --vit-window 24 vs new 24: bit-identical True
+588 old --vit-window 24 vs new 24: bit-identical True
+588 old --vit-window 21 vs new min20: bit-identical True
+420 old --vit-window global vs new min20: bit-identical True
+560 old --vit-window 20 vs new min20: bit-identical True
+700 old --vit-window 25 vs new min20: bit-identical True

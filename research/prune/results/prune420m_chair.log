@@ -1,0 +1,13 @@
+1000 images, 391 labelled chair, score threshold 0.5, boxes in a 420 frame
+
+420 sam3_420_set-classes_person_car_chair_cup_dog
+  recall 0.512 (200/391)  precision 0.509 (193 wrong of 393)  AP@0.5 0.483
+  matched 200: width -6.6% height -4.2% IoU 0.777 | >=2%: width -4.1% height -1.5% IoU 0.839
+  by label width: 0-14: 4/57 -25% 0.65  14-28: 30/83 -8% 0.66  28-56: 68/113 -10% 0.73  56-112: 73/101 -3% 0.84  112-: 25/37 -3% 0.88
+420 sam3_420_set-classes_person_car_chair_cup_dog_pruned
+  recall 0.448 (175/391)  precision 0.464 (202 wrong of 377)  AP@0.5 0.415
+  matched 175: width -6.3% height -4.0% IoU 0.779 | >=2%: width -2.0% height -1.4% IoU 0.844
+  by label width: 0-14: 2/57 -28% 0.56  14-28: 23/83 -11% 0.64  28-56: 59/113 -12% 0.72  56-112: 66/101 -0% 0.85  112-: 25/37 -1% 0.89
+  same object (411 ref boxes): mean -0.102 median -0.067 worst 10% -0.299 worst -0.679; under 0.5: 118 (28.9%, 42 labelled); gone 2 (0 labelled)
+  new boxes 90: 15 real, 71 ref had lower (no label), 4 invented
+  AP@0.5 minus the reference: -0.068, paired bootstrap 95% [-0.110, -0.026] (1000 resamples)

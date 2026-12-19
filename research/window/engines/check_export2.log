@@ -1,0 +1,8 @@
+default 420: old vs new bit-identical True
+default 588: old vs new bit-identical True
+420 --vit-window global (w30): new export vs research path bit-identical True; top score 0.908
+420 --vit-window auto (w30): new export vs research path bit-identical True; top score 0.908
+448 --vit-window auto (w32): new export vs research path bit-identical True; top score 0.919
+588 --vit-window auto (w24): new export vs research path bit-identical True; top score 0.960
+588 --vit-window 14 (w14): new export vs research path bit-identical True; top score 0.957
+560 --vit-window auto (w24): new export vs research path bit-identical True; top score 0.958

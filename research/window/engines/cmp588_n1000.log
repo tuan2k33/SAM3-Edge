@@ -1,0 +1,13 @@
+1000 images, 2199 labelled person, score threshold 0.5, boxes in a 420 frame
+
+588 sam3_588_set-classes_person
+  recall 0.780 (1715/2199)  precision 0.803 (420 wrong of 2135)  AP@0.5 0.810
+  matched 1715: width -5.1% height -0.8% IoU 0.828 | >=2%: width -1.8% height +0.8% IoU 0.897
+  by label width: 0-14: 249/566 -13% 0.68  14-28: 339/427 -9% 0.76  28-56: 428/476 -4% 0.84  56-112: 354/371 -2% 0.88  112-: 345/359 -1% 0.93
+588 sam3_588_set-classes_person_win14
+  recall 0.765 (1683/2199)  precision 0.807 (403 wrong of 2086)  AP@0.5 0.803
+  matched 1683: width -5.7% height -1.3% IoU 0.826 | >=2%: width -2.6% height +0.5% IoU 0.894
+  by label width: 0-14: 235/566 -13% 0.68  14-28: 325/427 -9% 0.76  28-56: 427/476 -5% 0.83  56-112: 351/371 -3% 0.88  112-: 345/359 -2% 0.93
+  same object (2592 ref boxes): mean -0.044 median -0.014 worst 10% -0.149 worst -0.791; under 0.5: 278 (10.8%, 67 labelled); gone 21 (6 labelled)
+  new boxes 205: 52 real, 141 ref had lower (no label), 12 invented
+  AP@0.5 minus the reference: -0.007, paired bootstrap 95% [-0.015, +0.001] (1000 resamples)

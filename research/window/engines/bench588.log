@@ -1,0 +1,12 @@
+round 1 sam3_588_set-classes_person batch 1: 118.2 ms  temp 61->73 C
+round 1 sam3_588_set-classes_person batch 4: 448.7 ms  temp 59->75 C
+round 1 sam3_588_set-classes_person_win14 batch 1: 107.1 ms  temp 60->72 C
+round 1 sam3_588_set-classes_person_win14 batch 4: 425.9 ms  temp 58->74 C
+round 1 sam3_588_set-classes_person_win21 batch 1: 108.8 ms  temp 59->66 C
+round 1 sam3_588_set-classes_person_win21 batch 4: 409.6 ms  temp 58->68 C
+round 2 sam3_588_set-classes_person batch 1: 117.3 ms  temp 58->70 C
+round 2 sam3_588_set-classes_person batch 4: 447.5 ms  temp 57->73 C
+round 2 sam3_588_set-classes_person_win14 batch 1: 106.6 ms  temp 58->70 C
+round 2 sam3_588_set-classes_person_win14 batch 4: 424.9 ms  temp 56->72 C
+round 2 sam3_588_set-classes_person_win21 batch 1: 108.5 ms  temp 58->69 C
+round 2 sam3_588_set-classes_person_win21 batch 4: 408.1 ms  temp 56->71 C

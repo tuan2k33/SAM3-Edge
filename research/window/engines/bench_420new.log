@@ -1,0 +1,8 @@
+round 1 sam3_420_set-classes_person_pre1219 batch 1: 91.1 ms  temp 60->67 C
+round 1 sam3_420_set-classes_person_pre1219 batch 4: 329.5 ms  temp 60->76 C
+round 1 sam3_420_set-classes_person batch 1: 66.8 ms  temp 62->71 C
+round 1 sam3_420_set-classes_person batch 4: 215.3 ms  temp 60->74 C
+round 2 sam3_420_set-classes_person_pre1219 batch 1: 89.8 ms  temp 60->70 C
+round 2 sam3_420_set-classes_person_pre1219 batch 4: 326.0 ms  temp 59->74 C
+round 2 sam3_420_set-classes_person batch 1: 67.0 ms  temp 60->70 C
+round 2 sam3_420_set-classes_person batch 4: 215.2 ms  temp 58->72 C

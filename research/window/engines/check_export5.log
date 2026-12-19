@@ -1,0 +1,7 @@
+new default: auto one
+420 old --vit-window 24 --global-rope interp vs new 24 interp: bit-identical True; top score 0.902
+588 old --vit-window 24 --global-rope interp vs new 24 interp: bit-identical True; top score 0.960
+280 old --vit-window 24 --global-rope one vs new auto one: bit-identical True; top score 0.731
+420 old --vit-window global --global-rope one vs new auto one: bit-identical True; top score 0.897
+588 old --vit-window global --global-rope one vs new auto one: bit-identical True; top score 0.961
+700 old --vit-window 25 --global-rope one vs new auto one: bit-identical True; top score 0.970

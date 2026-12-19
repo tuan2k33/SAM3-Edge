@@ -1,0 +1,13 @@
+1000 images, 40 labelled dog, score threshold 0.5, boxes in a 420 frame
+
+588 sam3_588_set-classes_person_car_chair_cup_dog
+  recall 0.925 (37/40)  precision 0.787 (10 wrong of 47)  AP@0.5 0.937
+  matched 37: width -0.9% height -1.2% IoU 0.919 | >=2%: width -1.5% height -1.4% IoU 0.927
+  by label width: 0-14: 0/3 -  14-28: 2/2 +4% 0.81  28-56: 2/2 +2% 0.90  56-112: 15/15 -3% 0.91  112-: 18/18 -0% 0.94
+588 sam3_588_set-classes_person_car_chair_cup_dog_win14
+  recall 0.925 (37/40)  precision 0.881 (5 wrong of 42)  AP@0.5 0.928
+  matched 37: width +0.3% height -1.6% IoU 0.902 | >=2%: width -0.3% height -1.8% IoU 0.910
+  by label width: 0-14: 0/3 -  14-28: 2/2 +7% 0.78  28-56: 2/2 +3% 0.89  56-112: 15/15 +0% 0.87  112-: 18/18 -1% 0.94
+  same object (47 ref boxes): mean -0.069 median -0.016 worst 10% -0.241 worst -0.552; under 0.5: 3 (7.0%, 0 labelled); gone 4 (0 labelled)
+  new boxes 2: 0 real, 2 ref had lower (no label), 0 invented
+  AP@0.5 minus the reference: -0.009, paired bootstrap 95% [-0.025, +0.005] (1000 resamples)

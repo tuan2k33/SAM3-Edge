@@ -1,0 +1,13 @@
+1000 images, 345 labelled car, score threshold 0.5, boxes in a 420 frame
+
+588 sam3_588_set-classes_person_car_chair_cup_dog
+  recall 0.687 (237/345)  precision 0.624 (143 wrong of 380)  AP@0.5 0.661
+  matched 237: width -6.9% height -1.6% IoU 0.788 | >=2%: width -2.4% height +0.3% IoU 0.895
+  by label width: 0-14: 22/79 -14% 0.61  14-28: 77/106 -9% 0.73  28-56: 62/80 -7% 0.81  56-112: 40/43 -3% 0.85  112-: 36/37 -3% 0.90
+588 sam3_588_set-classes_person_car_chair_cup_dog_win14
+  recall 0.646 (223/345)  precision 0.643 (124 wrong of 347)  AP@0.5 0.635
+  matched 223: width -7.0% height -1.5% IoU 0.787 | >=2%: width -2.7% height +0.6% IoU 0.889
+  by label width: 0-14: 18/79 -11% 0.63  14-28: 76/106 -10% 0.72  28-56: 57/80 -7% 0.81  56-112: 36/43 -3% 0.86  112-: 36/37 -3% 0.90
+  same object (387 ref boxes): mean -0.070 median -0.027 worst 10% -0.235 worst -0.534; under 0.5: 67 (17.4%, 17 labelled); gone 1 (1 labelled)
+  new boxes 28: 3 real, 22 ref had lower (no label), 3 invented
+  AP@0.5 minus the reference: -0.026, paired bootstrap 95% [-0.055, +0.003] (1000 resamples)
