@@ -6,7 +6,7 @@
 - Rebuilt with the cross-attention and checked against the old engines (AP, boxes, masks identical or better): `sam3_420_baked_person`, `sam3_420_baked_car_truck`, `sam3_420_text`. `baked` class changes work over fake RTSP in deepstream-ovd; `text` class changes stall the stream (see Next).
 - ViT window / RoPE study shipped as `fix = true` (sections 5 and 7); 420 engines re-exported.
 
-- 2026-12-21: compact text slots (only the used class slots through the DETR part) tried and dropped: faster with 1-2 slots, slower with 5, no CUDA graph (`research/NOTES.md` section 11); the split-engine direction covers the need.
+- 2026-12-21: compact text slots (only the used class slots through the DETR part) tried and dropped: faster with 1-2 slots, slower with 5, no CUDA graph (`research/NOTES.md` section 11), replaced by the split engines (section 12).
 
 - 2026-12-21: prompt-free as a learned prompt (`research/NOTES.md` section 4): 8 text tokens trained on cached COCO features, model frozen, exported as a one-slot `baked` engine (`classes = object@output/prompt_free_learned/all_t8.pt`, new `label@path` class entries in `config.py`/`export.py`). COCO val2017 box AR@100 0.751 (80 true names: 0.745), VOC-only training keeps non-VOC at 0.668; engine = eager, 78.6 ms like baked `person`. Scores run lower than with true names: threshold ~0.1-0.2.
 
@@ -18,7 +18,7 @@
 
 ## Next
 - Measure the CPU side of masks in deepstream-ovd (copy to host, parser resample, nvdsosd) as run_baked.py fps with masks vs `output-instance-mask=0`, which the profile did not cover.
-- Fix the `text` live-change stall in deepstream-ovd: `nvinfer` reloads the 968 MB engine 11-15 s after a class change while the stream stalls, with the new labels on the old features until then (a fix is in progress there; tracked in its SPRINT).
+- Done 2026-12-21: `text` is split (`ovd/2`, `research/NOTES.md` section 12): no reload on a class change, head memory 390 MiB at `max_rows` 8 (978 MiB at 20), AP 0.664 vs 0.665 single. End-to-end numbers are in deepstream-ovd's SPRINT.
 - Waiting: `prune.py` (the lighter-ViT lever), written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
 - Idea, not started: evaluate stock vs `fix = true` on SA-Co/Gold (SAM3's own benchmark, more complete labels than COCO); read its license and access terms first.
 - Plan for other repos: a second exporter on the contract (Grounding DINO, Apache-2.0) in its own `<Model>-Edge` repo; deepstream-ovd tracks it. YOLOE dropped (AGPL-3.0).
