@@ -53,9 +53,58 @@ Set `HF_HUB_OFFLINE=1` when exporting from the local HF cache: the `[Load]` step
 
 The 200 learned object queries (`Sam3DetrDecoder.query_embed`, paper default `Q=200`) cannot be shrunk cheaply: truncating to the first N (tried 100/50/25 on 24 frames of `pedestrians.mp4`, imgsz 420, Q=200 as reference, conf 0.3 + NMS 0.6) kept ~83-90% / 68-82% / ~59% of the reference detections with growing score drift, and the PyTorch fp32 forward time did not change measurably (~420 ms; backbone + DETR encoder dominate). Only 85 of 200 queries ever fired on that clip but which ones depends on the image (query 87 alone took 22/236 detections), so there is no fixed "best N". Each query is conditioned on one prompt, so a shared pool across classes is not possible either; cost scales with the number of classes/slots. There is deliberately no `--num-queries` option.
 
-## 4. Prompt-free: measurements
+## 4. Prompt-free: learned prompt and point grid
 
-**Verdict: parked (2026-12-20, the user's call).** It worked as measured below (all 3 masks per point at the decoder's resolution, COCO recall 0.62 raw at 420, 122 ms) but needs a host post-process that no pipeline runs, so it left `export.py` and the engine contract. The code is `research/prompt_free/`: `export_prompt_free.py` (the wrapper, imports `export.py`'s shared pieces), `infer_prompt_free.py` (one image + `postprocess`), `eval_prompt_free.py` (COCO recall). Generic text prompts for the detector were dropped (recall 0.21-0.42).
+**Verdict (2026-12-21): a learned class-agnostic prompt works and fits `ovd/1` as it is.** It is a plain `baked` engine with one class slot, `classes = object@output/prompt_free_learned/all_t8.pt`: 8 trained text tokens, the whole model frozen. On COCO val2017 (500 images, never trained on) it finds as many objects in its top 100 as the 80 true class names run in 16 passes of 5 slots (box AR@100 0.751 against 0.745, mask 0.619 against 0.618). It runs at the speed of baked `person` (78.6 against 78.9 ms at batch 1 on the same hot, shared GPU), and the engine gives the same numbers as eager. It needs no host post-process. Trained on the 20 VOC classes only, it keeps the 60 other classes at AR@100 0.668: above the word "object" (0.634), below their true names (0.732). So it generalises beyond its training classes instead of turning into a COCO detector, though it is best on what it saw. Where it falls short is the score: at a fixed threshold it keeps fewer objects than the 80 names (recall 0.55 against 0.67 at score >= 0.3, AP@0.5 0.474 against 0.582). Use a threshold of about 0.1-0.2 with it. Whether prompt-free comes back on the contract is the user's call (it was parked on 2026-12-20). The point grid below stays parked: lower recall, 122 ms and a host post-process.
+
+### Learned prompt (2026-12-21)
+
+`prompt_free/learn_prompt.py` does the whole thing: `gt` (a COCO train2017 sample), `cache`, `train`, `eval` (eager or a baked engine), `curve`. The method:
+- **Features are computed once.** The ViT + FPN level-2 features of 6000 random train2017 images were cached at 420 with `fix = true`: 2.8 GB fp16, 53 s per 500 images.
+- **Only the prompt is optimised.** It is the text features of one class slot, `[T,256]` with its mask padded to 32 tokens like a real prompt, initialised from the encoded word "object". Gradients go through the frozen FP16 DETR encoder, decoder and heads only; the master copy of the prompt is fp32, with loss scaling.
+- **The loss is DETR's**: a Hungarian match on class-less GT (cost 2 focal + 5 L1 + 2 GIoU), then sigmoid focal (alpha 0.25, gamma 2) on the 200 query logits plus L1 and GIoU on the matched boxes, plus BCE on the presence logit. Crowd regions are ignored. AdamW at lr 3e-3 with cosine decay, batch 8, 3 epochs: 9 min for 4632 images. The last 300 cached images are the dev split.
+- **Splits** follow the open-world protocol of `research/objectness/`. `voc_*` prompts train only on instances of the 20 VOC classes, on the images that have one; other objects are left unlabelled, as in OLN. `all_*` prompts train on all 80 classes.
+- **Two traps.** The reference box of the last decoder layer must be detached, and the inverse sigmoid computed in fp32: `log(x / (1 - x))` with `1 - x` clamped at 1e-3 overflows fp16 in backward, and every step goes NaN. Unpadded (T-token) and 32-padded prompts give different outputs (box 0.14, logit 0.13 max difference), so the prompt is trained padded, which is the form the engine and `text` mode use.
+
+Evaluation: the first 500 images of val2017 by id (3504 instances, crowd ignored), 420, FP16, the masks are the contract's 36 x 36 ones. Every method goes through class-less box NMS 0.7 and keeps its top 100 by score. AR@100 counts the objects matched at IoU >= 0.5 by any of the 100 detections. AP@0.5 uses one-to-one greedy matching. Seen = the 20 VOC classes (2047 instances), unseen = the other 60 (1457). Detections are written as COCO json, `output/prompt_free_learned/dets_<prompt>_420_n500.json` (category 1, xywh in original pixels), for `research/objectness/` to score with its own script.
+
+| prompt (slots x passes) | box AR@100 all / VOC / non-VOC | box AP@0.5 all / VOC / non-VOC | mask AR@100 all / VOC / non-VOC | box recall at score >= 0.3, dets per image |
+|---|---|---|---|---|
+| word `object` (1) | 0.485 / 0.378 / 0.634 | 0.043 / 0.011 / 0.044 | 0.341 / 0.217 / 0.515 | 0.035, 1.2 |
+| word `thing` (1) | 0.563 / 0.492 / 0.663 | 0.066 / 0.018 / 0.074 | 0.356 / 0.251 / 0.505 | 0.016, 0.3 |
+| learned `voc_t3` (1, 3 tokens, VOC) | 0.737 / 0.775 / 0.683 | 0.422 / 0.414 / 0.207 | 0.600 / 0.624 / 0.567 | 0.417, 5.0 |
+| **learned `voc_t8`** (1, 8 tokens, VOC) | 0.731 / 0.776 / **0.668** | 0.472 / 0.510 / 0.210 | 0.607 / 0.632 / 0.572 | 0.440, 4.9 |
+| learned `voc_t32` (1, 32 tokens, VOC) | 0.727 / 0.759 / 0.683 | 0.403 / 0.368 / 0.229 | 0.609 / 0.627 / 0.583 | 0.442, 5.9 |
+| words `person`, `animal`, `vehicle`, `object` (4 x 1) | 0.646 / 0.707 / 0.561 | 0.356 / 0.496 / 0.064 | 0.525 / 0.575 / 0.453 | 0.379, 7.4 |
+| learned `voc_s4_t8` (4 x 1, 8 tokens each, from those 4 words, VOC, 2 epochs) | 0.681 / 0.735 / 0.605 | 0.410 / 0.510 / 0.118 | 0.565 / 0.605 / 0.509 | 0.435, 7.7 |
+| **learned `all_t8`** (1, 8 tokens, all 80) | **0.751** / 0.780 / 0.711 | 0.475 / 0.418 / 0.344 | **0.619** / 0.637 / 0.594 | 0.550, 7.9 |
+| `all_t8` as the TensorRT engine `sam3_420_baked_object` | 0.751 / 0.780 / 0.712 | 0.474 / 0.418 / 0.342 | 0.619 / 0.635 / 0.596 | 0.552, 7.9 |
+| upper bound: the 80 true names (5 x 16) | 0.745 / 0.755 / 0.732 | 0.582 / 0.559 / 0.474 | 0.618 / 0.632 / 0.599 | 0.671, 14.8 |
+
+By object size (box AR@100, `all_t8` / 80 names): small (< 1% of the frame) 0.584 / 0.573, medium 0.973 / 0.974, large 0.993 / 0.993. Small objects are what is missed, as at every 420 setting (section 5).
+
+Box recall against the score threshold (`learn_prompt.py curve`). "On an object" is the share of detections that hit a labelled COCO object, a lower bound on precision because unlabelled objects count as wrong:
+
+| threshold | `voc_t8` dets/img, recall all / non-VOC, on an object | `all_t8` | 80 names |
+|---|---|---|---|
+| 0.05 | 71, 0.728 / 0.664, 0.14 | 83, 0.750 / 0.709, 0.12 | 71, 0.743 / 0.728, 0.12 |
+| 0.1 | 33, 0.689 / 0.607, 0.22 | 47, 0.734 / 0.692, 0.17 | 51, 0.736 / 0.716, 0.15 |
+| 0.2 | 9.4, 0.564 / 0.450, 0.46 | 15, 0.646 / 0.596, 0.35 | 27, 0.711 / 0.682, 0.23 |
+| 0.3 | 4.9, 0.440 / 0.305, 0.63 | 7.9, 0.550 / 0.515, 0.51 | 15, 0.671 / 0.637, 0.36 |
+| 0.5 | 1.7, 0.212 / 0.104, 0.84 | 2.8, 0.303 / 0.302, 0.73 | 7.3, 0.606 / 0.574, 0.59 |
+
+- **Against the point grid** (below; first 200 images, masks at 120 x 120, up to 675 raw masks): mask recall 0.62 raw, 0.48 after the host post-process with 52 masks per image. `all_t8` on the same 200 images: mask 0.637 and box 0.763 at 36 x 36 with at most 100 detections, from a contract engine, at 79 against 122 ms.
+- **Against the words**: a learned prompt turns `object` (AR 0.49, AP 0.04, almost nothing over score 0.3) into a working detector. The words find unseen classes but not people: VOC recall 0.38 for `object`.
+- **One slot beats four.** Four slots trained jointly (one Hungarian match over all 800 queries, initialised from `person`, `animal`, `vehicle`, `object`) are worse except on VOC at a fixed threshold: AR@100 0.681 against 0.731, non-VOC 0.605 against 0.668, AP@0.5 0.410 against 0.472. They also cost about 18 ms more (3 extra slots, section 10). The word initialisations pull the slots toward their words, and duplicates across slots compete for the top 100.
+- **Tokens**: 8 is the best of 3 / 8 / 32 on AP. 32 tokens learn slower (dev AR 0.669 after epoch 1 against 0.729 for 8).
+- **More epochs did not help.** Dev AR@100 for `voc_t8` was 0.729 / 0.727 / 0.725 after epochs 1 / 2 / 3, with non-VOC 0.654 -> 0.638: longer VOC training slowly trades unseen recall for seen.
+- **Engine check.** Built with the default `trt_args` (73 s from the timing cache); its manifest is the usual `baked` one with `labels: ["object"]`. `tools/bench_slots.py`, same session, another program on the GPU: `sam3_420_baked_object` 78.6 ms at batch 1, 228.4 ms at batch 4; `sam3_420_baked_person` 78.9 and 221.9 ms. The 61 ms of section 10 was a cooler, quieter GPU.
+- **How it ships**: `classes = <label>@<path to .pt>` in `[export]`, one entry per slot (slot 0 of the file). It can be mixed with words (`classes = person, object@...pt`); the folder and the manifest use the label. The default behaviour is unchanged. The `.pt` (`text_features [K,32,256]`, `text_mask [K,32]`) is also exactly what the `text` engine takes at runtime, so a `text` engine could run it with no export at all (not tried).
+- **Not tried yet**: aux losses on the 5 earlier decoder layers, flip augmentation or more images (6000 cached; train2017 has 118k), a calibration term for the scores, other datasets for classes outside COCO (LVIS, Objects365; not local), imgsz 588 for small objects.
+
+### Point grid through the tracker (2026-11)
+
+**Parked (2026-12-20, the user's call).** It worked as measured below (all 3 masks per point at the decoder's resolution, COCO recall 0.62 raw at 420, 122 ms) but needs a host post-process that no pipeline runs, so it left `export.py` and the engine contract. The code is `research/prompt_free/`: `export_prompt_free.py` (the wrapper, imports `export.py`'s shared pieces), `infer_prompt_free.py` (one image + `postprocess`), `eval_prompt_free.py` (COCO recall). Generic text prompts for the detector were dropped (recall 0.21-0.42; remeasured above with the learned-prompt metric).
 
 
 The engine output is raw: post-process it on the host (`prompt_free/infer_prompt_free.py: postprocess`: drop masks under `--min-area`, NMS by mask IoU 0.5 with the largest mask first, drop masks >= 90% inside a kept one, optional `--max-area`). Do not filter on score: the predicted IoU ranks parts above whole objects (person recall 0.60 -> 0.07 at score >= 0.7) and the object score is always >> 0 (no memory).
@@ -380,7 +429,7 @@ Speed:
 | direction | what decided it | removed |
 |---|---|---|
 | BF16 engines | NaN on every output, 26% slower anyway (section 2) | `research/bf16_probe.py` |
-| Generic text prompts ("object", "thing", ...) for class-agnostic detection | recall 0.21-0.42 against 0.90 with the true class names (section 4); prompt-free uses the tracker instead | `research/generic_prompts.py`, `.log` |
+| Generic text prompts ("object", "thing", ...) for class-agnostic detection | recall 0.21-0.42 against 0.90 with the true class names (section 4); remeasured 2026-12-21: box AR@100 0.49-0.56, AP@0.5 0.04-0.07 against 0.75 / 0.47 for a learned prompt (section 4) | `research/generic_prompts.py`, `.log` |
 | Decoder queries classified in the text space (could one prompt-free pass name classes?) | the query matched to a label, scored against all 80 COCO names by the model's own dot product, is right 0-2.6% of the time top-1 (chance 1.3%), whatever prompt decoded it: the queries do not live in the text space | `research/query_text_space.py`, `.log` |
 | SAM3.1 | the detector shows the same box shrink as SAM3 (420 width -10.3%, 71/72 grid -8.9%, 1008 -1.0%), but the multiplex checkpoint has a different architecture and is not supported | `research/results_pairs_sam31/` |
 | A constant width/height bias (`wbias`) instead of the size patch | right at the size it was tuned on (420: -0.4%), +4.7% at 700 and +7.9% at 1008 (section 5) | `research/wbias_run*.log`, `results_pairs/*wbias*` |
