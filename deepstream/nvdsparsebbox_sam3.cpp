@@ -14,6 +14,7 @@ static const float SCORE_THRESHOLD = 0.3f;
 static const float NMS_IOU_THRESH  = 0.6f;
 static const int   MASK_H          = 36;
 static const int   MASK_W          = 36;
+static const float MASK_OVERSAMPLE = 2.0f;
 
 static float fp16_to_float(uint16_t h)
 {
@@ -164,6 +165,37 @@ bool NvDsInferParseSam3OpenDet(
 
 CHECK_CUSTOM_PARSE_FUNC_PROTOTYPE(NvDsInferParseSam3OpenDet);
 
+static float *box_mask(const NvDsInferLayerInfo &l, size_t src, int mask_w, int mask_h,
+                       float bx, float by, float bw, float bh, int &ow, int &oh)
+{
+    ow = std::max(1, (int)std::ceil(bw * MASK_OVERSAMPLE - 1e-3f));
+    oh = std::max(1, (int)std::ceil(bh * MASK_OVERSAMPLE - 1e-3f));
+    float *out = (float *)std::malloc((size_t)ow * oh * sizeof(float));
+    if (!out) return nullptr;
+    std::vector<int>   x0(ow), x1(ow);
+    std::vector<float> fx(ow);
+    for (int c = 0; c < ow; ++c) {
+        float u  = bx + (c + 0.5f) * bw / ow - 0.5f;
+        int   i  = (int)std::floor(u);
+        fx[c] = u - i;
+        x0[c] = std::clamp(i,     0, mask_w - 1);
+        x1[c] = std::clamp(i + 1, 0, mask_w - 1);
+    }
+    for (int r = 0; r < oh; ++r) {
+        float v  = by + (r + 0.5f) * bh / oh - 0.5f;
+        int   j  = (int)std::floor(v);
+        float fy = v - j;
+        size_t r0 = src + (size_t)std::clamp(j,     0, mask_h - 1) * mask_w;
+        size_t r1 = src + (size_t)std::clamp(j + 1, 0, mask_h - 1) * mask_w;
+        for (int c = 0; c < ow; ++c) {
+            float top = at(l, r0 + x0[c]) * (1 - fx[c]) + at(l, r0 + x1[c]) * fx[c];
+            float bot = at(l, r1 + x0[c]) * (1 - fx[c]) + at(l, r1 + x1[c]) * fx[c];
+            out[r * ow + c] = top * (1 - fy) + bot * fy;
+        }
+    }
+    return out;
+}
+
 extern "C"
 bool NvDsInferParseSAM3Full(
     std::vector<NvDsInferLayerInfo> const &outputLayersInfo,
@@ -200,13 +232,6 @@ bool NvDsInferParseSAM3Full(
     auto dets = collect_and_nms(*det_layer, N, detectionParams.perClassPreclusterThreshold);
 
     for (const auto &d : dets) {
-        int cx1 = std::max(0,      (int)( d.x1 * mask_w / net_w));
-        int cy1 = std::max(0,      (int)( d.y1 * mask_h / net_h));
-        int cx2 = std::min(mask_w, (int)std::ceil(d.x2 * mask_w / net_w));
-        int cy2 = std::min(mask_h, (int)std::ceil(d.y2 * mask_h / net_h));
-        int cw  = cx2 - cx1;
-        int ch  = cy2 - cy1;
-
         NvDsInferInstanceMaskInfo obj = {};
         obj.classId             = (unsigned int)d.cls_id;
         obj.detectionConfidence = d.score;
@@ -215,18 +240,15 @@ bool NvDsInferParseSAM3Full(
         obj.width               = d.x2 - d.x1;
         obj.height              = d.y2 - d.y1;
 
-        if (cw > 0 && ch > 0) {
-            float *mask_crop = (float *)std::malloc(cw * ch * sizeof(float));
-            if (mask_crop) {
-                size_t src = (size_t)d.query_idx * mask_h * mask_w;
-                for (int r = 0; r < ch; ++r)
-                    for (int c = 0; c < cw; ++c)
-                        mask_crop[r * cw + c] = at(*masks_layer, src + (size_t)(cy1 + r) * mask_w + cx1 + c);
-                obj.mask        = mask_crop;
-                obj.mask_width  = (unsigned int)cw;
-                obj.mask_height = (unsigned int)ch;
-                obj.mask_size   = cw * ch * sizeof(float);
-            }
+        int ow = 0, oh = 0;
+        float *m = box_mask(*masks_layer, (size_t)d.query_idx * mask_h * mask_w, mask_w, mask_h,
+                            d.x1 * mask_w / net_w, d.y1 * mask_h / net_h,
+                            (d.x2 - d.x1) * mask_w / net_w, (d.y2 - d.y1) * mask_h / net_h, ow, oh);
+        if (m) {
+            obj.mask        = m;
+            obj.mask_width  = (unsigned int)ow;
+            obj.mask_height = (unsigned int)oh;
+            obj.mask_size   = ow * oh * sizeof(float);
         }
         objectList.push_back(obj);
     }

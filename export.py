@@ -38,6 +38,7 @@ import torch.nn.functional as F
 
 import config
 import fix
+from transformers.masking_utils import create_bidirectional_mask
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 
 
@@ -219,11 +220,20 @@ class DynamicVisionDecoderWrapper(nn.Module):
         self.vision_enc = _VisionEncoderFull(sam3, device, imgsz)
         self.decoder = _DecoderFull(sam3)
         self.mask_embedder = sam3.mask_decoder.mask_embedder
+        self.prompt_cross_attn = sam3.mask_decoder.prompt_cross_attn
+        self.prompt_cross_attn_norm = sam3.mask_decoder.prompt_cross_attn_norm
         self.pixel_decoder = sam3.mask_decoder.pixel_decoder
         self.instance_proj = sam3.mask_decoder.instance_projection
         self.Hp = self.Wp = imgsz // sam3.vision_encoder.backbone.config.patch_size
         self.register_buffer("scale", torch.tensor([imgsz, imgsz, imgsz, imgsz], dtype=torch.float32))
         self.register_buffer("first_token", torch.arange(CTX_LEN) == 0)
+
+    def _prompt_cross_attn(self, enc_hidden, text_features, text_mask):
+        normed = self.prompt_cross_attn_norm(enc_hidden)
+        mask = create_bidirectional_mask(config=self.prompt_cross_attn.config, inputs_embeds=normed, encoder_hidden_states=text_features,
+                                         attention_mask=text_mask)
+        att, _ = self.prompt_cross_attn(query=normed, key=text_features, value=text_features, attention_mask=mask)
+        return enc_hidden + att
 
     def _prototypes(self, fpn0, fpn1, enc_hidden):
         B = fpn0.shape[0]
@@ -238,8 +248,9 @@ class DynamicVisionDecoderWrapper(nn.Module):
         valid = text_mask.any(dim=-1)
         safe_mask = text_mask | (self.first_token & ~valid.unsqueeze(-1))
 
-        boxes, logits, dec_queries, enc_hidden, presence = self.decoder(
-            rep(fpn2), rep(fpn_pos), text_features.flatten(0, 1), safe_mask.flatten(0, 1))
+        text_flat, mask_flat = text_features.flatten(0, 1), safe_mask.flatten(0, 1)
+        boxes, logits, dec_queries, enc_hidden, presence = self.decoder(rep(fpn2), rep(fpn_pos), text_flat, mask_flat)
+        enc_hidden = self._prompt_cross_attn(enc_hidden, text_flat, mask_flat)
         protos = self._prototypes(rep(fpn0), rep(fpn1), enc_hidden)
         masks = torch.einsum("bqk,bkhw->bqhw", self.mask_embedder(dec_queries), protos).sigmoid()
         masks = F.interpolate(masks, (MASK_SIZE, MASK_SIZE), mode="bilinear", align_corners=False)
