@@ -1,7 +1,7 @@
 """bus.jpg, 'person' + 'bus': before (original decoder) / shipped (71/72 grid) / 71/72 + sineq (research) / reference, one image per imgsz.
 
 bus.jpg has no ground-truth labels: the reference (blue) is the shipped model at 1008, the resolution it was trained at
-(on COCO it matches GT to ~1% in box size, see research/NOTES.md section 7). Eager fp16, one wrapper per imgsz.
+(on COCO it matches GT to ~1% in box size, see research/NOTES.md section 5). Eager fp16, one wrapper per imgsz.
 
     HF_TOKEN=... python research/box_fix/compare_bus.py [--sizes 420 700]
 """

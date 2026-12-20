@@ -1,8 +1,8 @@
 # Notes
 
-What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`, and the parked `prompt_free/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 11; their scripts were removed and come back with `git show 216c018:<path>`. On 2026-12-20 the raw per-run result files (JSON, logs, per-image rows) were consolidated into CSV files in their folder (`box_fix/runs.csv` + `pairs.csv`, `window/patch_size.csv` + `patch_size_rows.npz`, `window/engines.csv`, `window/bench.csv`, `prune/engines.csv`, `prune/bench.csv`; the originals: `git show 4ee50ab:<path>`).
+What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`, and the parked `prompt_free/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 8; their scripts were removed and come back with `git show 216c018:<path>`. On 2026-12-20 the raw per-run result files (JSON, logs, per-image rows) were consolidated into CSV files in their folder (`box_fix/runs.csv` + `pairs.csv`, `window/patch_size.csv` + `patch_size_rows.npz`, `window/engines.csv`, `window/bench.csv`, `prune/engines.csv`, `prune/bench.csv`; the originals: `git show 4ee50ab:<path>`).
 
-The DeepStream side (sections 3, 4, 9 and the parser half of 12) moved to its own repo, [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd), on 2026-12-20: `deepstream/trt11/` is its `setup/`, `ds9_set_classes.py`/`ds9_open_text.py` are `run_baked.py`/`run_text.py`, `nvdsparsebbox_sam3.cpp` is `parser/ovd_parser.cpp`. Paths in those sections are as they were then. Engine and mode names before 2026-12-20: `set-classes` = `baked`, `open-text` = `text` (also in the result CSVs). Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
+Engine and mode names before 2026-12-20: `set-classes` = `baked`, `open-text` = `text` (also in the result CSVs). Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
 
 ## 1. TensorRT 10 vs 11, and the fp32 image input
 
@@ -27,14 +27,14 @@ The DeepStream side (sections 3, 4, 9 and the parser half of 12) moved to its ow
 
 BF16 is FP32 without its low 16 bits: no overflow, but 3 fewer mantissa bits than FP16. (TF32 is different: a compute mode inside the tensor cores, the data stays FP32.)
 
-A probe (`research/bf16_probe.py`, removed; `git show 216c018:research/bf16_probe.py`) ran `export.py` with a BF16 converter (fp16 in and out, BF16 inside). On TensorRT 11.4: the first build failed because `ConvTranspose` has no BF16 implementation (kept as an fp16 island between two `Cast`s); the second built, and every output was NaN (190 of 190 golden boxes lost). A guess that the `-FLT_MAX` attention-mask fill rounded to `-inf` was wrong (no such constant in the graph). Not root-caused: the next step would be to mark intermediate outputs and find the first NaN layer.
+A probe (`research/bf16_probe.py`, removed; `git show 216c018:research/bf16_probe.py`) ran `export.py` with a BF16 converter (fp16 in and out, BF16 inside). On TensorRT 11.4: the first build failed because `ConvTranspose` has no BF16 implementation (kept as an fp16 island between two `Cast`s); the second built, and every output was NaN (every reference box lost). A guess that the `-FLT_MAX` attention-mask fill rounded to `-inf` was wrong (no such constant in the graph). Not root-caused: the next step would be to mark intermediate outputs and find the first NaN layer.
 
 | GPU compute time | batch 1 | batch 4 |
 |---|---|---|
 | FP16 | 84 ms | 318 ms |
 | BF16 | 106 ms | 394 ms |
 
-Even with the NaN fixed BF16 is 26% slower here, and FP16 does not overflow (golden check passes). Worth another look only for a model that overflows in FP16.
+Even with the NaN fixed BF16 is 26% slower here, and FP16 does not overflow. Worth another look only for a model that overflows in FP16.
 
 Precision rules that stand:
 
@@ -46,60 +46,14 @@ TensorRT 11 is strongly typed: `trtexec` has no `--fp16`, the engine precision i
 
 Set `HF_HUB_OFFLINE=1` when exporting from the local HF cache: the `[Load]` step drops from 20-36 min to ~15 s. The machine has 7 GB RAM; the export process can be OOM-killed while `trtexec` runs (the child keeps going, check `sam3.engine`).
 
-## 3. DeepStream 9.2 on TensorRT 11 + Python 3.14, without sudo
-
-**Verdict: shipped** as `deepstream/trt11/setup.sh` (now deepstream-ovd `setup/trt11.sh`): two libraries rebuilt, one symlink, the Python binding patched, no root.
-
-
-DeepStream 9.2 is released for Ubuntu 24.04, TensorRT 10.16, CUDA 13.2, Python 3.12 (`pyservicemaker`), installed with apt and a root `install.sh`. The dev machine has Ubuntu 26.04, GStreamer 1.28, TensorRT 11.4, CUDA 13.5, Python 3.14, no sudo and no Docker. The requirement was one environment: no second TensorRT or Python next to the shared one. `deepstream/trt11/setup.sh` does all of the below.
-
-Only a few files depend on the versions, and they fall in two groups (found with `ldd` and `nm -D --undefined-only`):
-
-- **They use TensorRT's C++ objects**, whose layout changed between 10 and 11, so they must be recompiled: `libnvds_infer.so` (the core of `nvinfer`) and `libnvds_inferlogger.so` (the logger object handed to TensorRT). Both have sources in the SDK (`sources/libs/`).
-- **They only name the library**: the closed tracker `libnvds_nvmultiobjecttracker.so` imports three C entry points (`createInferBuilder_INTERNAL`, `createInferRuntime_INTERNAL`, `createNvOnnxParser_INTERNAL`) that TensorRT 11 still has, and NvSORT never calls them. A symlink `libnvinfer.so.10 -> libnvinfer.so.11` is enough.
-
-Step by step:
-
-1. **No apt:** the SDK tarball on `github.com/NVIDIA/DeepStream/releases` (1.4 GB) unpacks anywhere.
-2. **No root for `install.sh`:** its main job is to replace the system `libv4l2.so.0` with NVIDIA's `libnvv4l2.so` (the `nvv4l2` decoder and encoder go through it; without it: `libv4l2: error getting capabilities: Inappropriate ioctl for device`). A `shim/` folder with that symlink at the front of `LD_LIBRARY_PATH` does it, plus `LIBV4L2_PLUGIN_DIR` (found with `strings libnvv4l2.so`).
-3. **GStreamer 1.28, CUDA 13.5:** nothing to do. The GStreamer 1.x ABI is stable and CUDA 13.x keeps the name `libcudart.so.13`.
-4. **`nvinfer` against TensorRT 11:** about 30 compile errors, all in the build-an-engine-from-a-model path (`IInt8Calibrator`, `BuilderFlag::kFP16/kINT8`, `platformHasFastFp16`, `ITensor::setType`, `ILayer::setPrecision`, `kEXPLICIT_BATCH`), which TensorRT 11 removed because the precision now lives in the model. `patch_nvdsinfer.py` wraps those 14 blocks in `#if NV_TENSORRT_MAJOR < 11`. Loading a prebuilt engine is untouched.
-5. **A segfault at start:** after step 4 the pipeline died when `nvinfer` started. There was no `gdb`; `apt-get download gdb` needs no root, `dpkg -x` unpacks it, `LD_LIBRARY_PATH` runs it. The backtrace: `initLibNvInferPlugins` jumping to address `0x49d`, a virtual call on an object with the wrong layout. The object was `gTrtLogger`, defined (`nm -D`) in `libnvds_inferlogger.so`, still the TensorRT 10 build. Rebuilding that library fixed it. (A hand-written SIGSEGV handler printed nothing because the crash was in a GStreamer thread: the real debugger was faster than guessing.)
-6. **`pyservicemaker` for Python 3.14:** pybind11 2 does not support 3.14 and pybind11 3 refuses `keep_alive` on `def_property_readonly`. `patch_pyservicemaker.py` turns the three getters into `py::cpp_function`, as the error message asks. One `g++` command builds the binding, the package is copied into `.venv`.
-
-Everything lives in `~/.dev/deepstream` (1.8 GB) plus the `pyservicemaker` package in `.venv`; the two stock libraries are kept next to the new ones as `*.trt10`. The pipelines use the ordinary engines in `weight/`.
-
-Run on 2026-11-12 (imgsz 420, interval 5 + NvSORT, two sources from `test/data/pedestrians.mp4`):
-
-- `ds9_set_classes.py`, `file://`, class `person`: 7 people per frame, scores 0.82-0.92.
-- `ds9_open_text.py`, `file://`, different prompts per camera: each camera shows its own classes (after the fix in section 4).
-- Over RTSP (`test/rtsp_serve.py`), config edited while running. set-classes: cam0 `person` -> `dog` changes the union, `nvinfer` moves to the `dog_person` engine without a restart; cam1 -> `dog, person` leaves the union alone and only updates the filter. open-text: cam1 `bench, person` -> `bench` only updates the filter; cam0 -> `potted plant, person` rewrites the text features and reloads the context (0.05 s).
-- For a few seconds after a swap, tracks from before it keep their old class number, so labels can be wrong in the transition. Accepted, not fixed.
-- With `rtsp://` (UDP) the picture broke up and boxes were lost: the fake cameras drop UDP packets on loopback. `rtspt://` (RTSP over TCP) is clean.
-
-Not run: real cameras; masks (not visible in the output videos, old ones included); `spec_cache` building a missing class union while the pipeline runs (it calls `export.py --device cuda`, takes minutes and may not fit a 4 GB GPU). Plugins that are not used and do not load here for lack of system libraries: `nvmultiurisrcbin`, `nvinferserver`, `nvdslogger`, `ucx`.
-
-## 4. Bugs found on 2026-11-12
-
-**Verdict: fixed** (history; kept for the lessons).
-
-
-- **set-classes prompt hot-swap never fired** since the merge of `SAM3Fixed`/`SAM3Open`: the watcher unpacked 6 values from a `read_config` that returns 5, and the `ValueError` was swallowed by `except Exception`. Fixed.
-- **fp16 image input**: section 1. Fixed.
-- **open-text with different prompts per camera gave wrong labels**: people were labelled `dog` on cam0 and `bench` on cam1, and correct when both cameras had the same prompt. The text features were injected per batch row (row b = camera b), but `nvstreammux` does not keep camera b in row b (inferred from those two runs, the batch order was not measured directly). Now every row gets the same slots, the union of all cameras' classes, and `PromptLabeler` keeps each camera's own classes. Price: `K_MAX` (5) is the number of different classes over all cameras, not per camera.
-- `network-mode` in the generated nvinfer configs was 1 (INT8), now 2 (FP16). Harmless while `model-engine-file` exists.
-- Two research scripts (`infer_engine_bus.py`, `eval_engine_person.py`, both removed since) did not bind the `masks` output that every engine has since 2026-11-10. Fixed.
-
-Left alone on purpose at the time: `spec_cache.ensure_spec` called `export.py --device cuda` (since 2026-12-19 it uses the export config, `device = cpu`); `K_MAX`/`MAX_SOURCES` in `sam3open_text.py` must match `--k-max`/`--max-batch` of the export by hand.
-
-## 5. Object queries (200 per class slot) are not worth cutting
+## 3. Object queries (200 per class slot) are not worth cutting
 
 **Verdict: dropped.** Fewer queries lose detections and save no time; there is no `--num-queries`.
 
 
 The 200 learned object queries (`Sam3DetrDecoder.query_embed`, paper default `Q=200`) cannot be shrunk cheaply: truncating to the first N (tried 100/50/25 on 24 frames of `pedestrians.mp4`, imgsz 420, Q=200 as reference, conf 0.3 + NMS 0.6) kept ~83-90% / 68-82% / ~59% of the reference detections with growing score drift, and the PyTorch fp32 forward time did not change measurably (~420 ms; backbone + DETR encoder dominate). Only 85 of 200 queries ever fired on that clip but which ones depends on the image (query 87 alone took 22/236 detections), so there is no fixed "best N". Each query is conditioned on one prompt, so a shared pool across classes is not possible either; cost scales with the number of classes/slots. There is deliberately no `--num-queries` option.
 
-## 6. Prompt-free: measurements
+## 4. Prompt-free: measurements
 
 **Verdict: parked (2026-12-20, the user's call).** It worked as measured below (all 3 masks per point at the decoder's resolution, COCO recall 0.62 raw at 420, 122 ms) but needs a host post-process that no pipeline runs, so it left `export.py` and the engine contract. The code is `research/prompt_free/`: `export_prompt_free.py` (the wrapper, imports `export.py`'s shared pieces), `infer_prompt_free.py` (one image + `postprocess`), `eval_prompt_free.py` (COCO recall). Generic text prompts for the detector were dropped (recall 0.21-0.42).
 
@@ -126,7 +80,7 @@ Recall = share of COCO val2017 ground-truth instances (first 200 images, 1444 in
 
 `research/generic_prompts.py` (removed, `git show 216c018:research/generic_prompts.py`) showed that class-agnostic text prompts ("object", "thing", ...) do not work with the detector (best: recall 0.21-0.42 vs 0.90 when the prompt is the true class names, `generic_prompts.log`), which is why prompt-free uses the tracker.
 
-## 7. Boxes at imgsz != 1008: the grid and the size patch
+## 5. Boxes at imgsz != 1008: the grid and the size patch
 
 **Verdict: shipped** (part of `fix = true`): the 71/72 decoder grid and the box size in cells / 72, both the identity at 1008, grounded in the trained geometry. `person` @420 AP@0.5 0.487 -> 0.653. Evidence below (formerly `BOX_SHRINK.md`); scripts in `box_fix/`.
 
@@ -151,7 +105,7 @@ Measured with real engines, `person` @420 (the same ONNX export with and without
 | mean IoU with the label | 0.829 | **0.869** |
 | latency | 84 ms | 84 ms |
 
-Small boxes gain the most: people 14-56 px wide were 23-28% too narrow and are now 6-8% narrow, and twice as many of the 14-28 px ones reach IoU 0.5. The price: scores are slightly lower (median -0.01, mean -0.04 on boxes both engines find). Engines exported before 2026-11-12 do not have patch 2; `test/golden/person_420.npz` was saved again with it.
+Small boxes gain the most: people 14-56 px wide were 23-28% too narrow and are now 6-8% narrow, and twice as many of the 14-28 px ones reach IoU 0.5. The price: scores are slightly lower (median -0.01, mean -0.04 on boxes both engines find). Engines exported before 2026-11-12 do not have patch 2;
 
 ### Evidence (2026-10 to 2026-11)
 
@@ -204,7 +158,7 @@ Rejected along the way (numbers in the history of `research/BOX_SHRINK.md`, `git
 
 Still open: the 15-45% of the shrink below H = 50 that the mis-scaling test does not reproduce, and which decoder layer reads the size.
 
-## 8. Sub-block pruning: `prune.py` (formerly `--prune`)
+## 6. Sub-block pruning: `prune.py` (formerly `--prune`)
 
 **Verdict: per config, through `prune.py`; no fixed list ships.** The fixed list of 16 ViT sub-blocks (the old `--prune`) is 20% faster for -0.03 AP@0.5 on `person` at 420 but breaks other classes (dog -0.25, 20 invented boxes): it was ranked on person/car/chair, and which blocks a model can lose depends on the classes. Since 2026-12-19 `prune.py <config> --images DIR` ranks the 64 ViT sub-blocks for that config's classes and imgsz on the user's own images, against the unpruned model's detections (no labels), keeps blocks while the mean same-object score drop stays under `--max-drop` (0.02) with nothing gone or invented, and writes the list into `<config>_pruned.txt`. Not verified yet: the first run (50 COCO images, person and car, 420) was stopped by the user's call during the single-cut ranking at layer 6 of 32, about 1 minute per sub-block, so a full run takes over an hour. Results of the old list and its panels in `prune/`.
 
@@ -291,23 +245,12 @@ Background, the first study (coco128, oracle prompts, PyTorch eager, imgsz 420 a
 
 Still open: the ranking at 1008 and for other classes than person, mean ablation (replace a block by its mean output instead of 0), which may give the scores back.
 
-## 9. DeepStream pipeline gotchas (measured on an RTX 50-series, driver 610.x, DeepStream 9.1)
+## 7. ViT patch size, window size and padding (2026-12)
 
-**Verdict: rules for the pipelines** (encoder caps, seek points).
-
-
-- **Video encoder**: use `nvv4l2h264enc`, and force `video/x-raw(memory:NVMM),format=NV12` via a `capsfilter` immediately before it — without the explicit format, GStreamer negotiates I420 (listed first in the sink template) and the encoder misreads chroma, corrupting the image (bitstream stays valid, so `ffmpeg -v error` reports zero errors — only visual inspection catches it). Also set `idrinterval` explicitly; `iframeinterval` alone gets ignored and produces too few real seek points. `nvh264enc` and `nvcudah264enc` do not work at all with a DeepStream hardware-decode source on this GPU/driver combination.
-- **Tracker**: `NvSORT` (cascaded/greedy matching, no visual tracker) is cheaper than `NvDCF` and tolerates a higher `interval`, but its stock `probationAge`/`minTrackerConfidence` assume near-every-frame detection — at `interval=5` they need lowering (`probationAge=1`, `minTrackerConfidence≈0.1`) or tracks never "mature" and zero boxes get emitted (see `deepstream/config_tracker_NvSORT_i5.yml`).
-- **Labels**: frames the tracker fills between inferences carry confidence <= 0, so both probes keep the last detection score per track id (otherwise the label flips between `car 0.86` and `car`). Hiding another camera's object needs `set_bg_clr = 0` as well: clearing the text leaves its black background box. The per-camera filter sits after the tracker so boxes carry through the skipped frames.
-- **Sources and output**: `live-source` is set only when some source is not a file; live-stamping file sources stretches the output and the ffmpeg re-encode then drops frames. `DS_NVBUF_MEMTYPE=1` (pinned buffers) is for WSL2, where `nvv4l2decoder` -> `nvstreammux` fails to link with device buffers; leave it unset on Jetson or bare metal. A run killed without EOS leaves an mp4 without `moov`: `ds9_set_classes.py` then tries an ffmpeg recovery into `*_fixed.mp4`.
-- The custom parsers read detection count and layer shapes from the actual output tensor at runtime rather than assuming a fixed layout, so they stay correct across different baked class counts (set-classes) or camera counts (open-text) without recompiling.
-
-## 10. ViT patch size, window size and padding (2026-12)
-
-**Verdict: shipped as `fix = true`** (the export config default, with section 7): the 24-patch window stretched over the grid instead of padded, one RoPE position per patch in every layer; same accuracy, 25-35% faster at 420. The patch size is not a knob (accuracy follows the patch count); windows under 20 patches, masked or sliding windows and other global-RoPE steps were dropped. Scripts and results in `window/`.
+**Verdict: shipped as `fix = true`** (the export config default, with section 5): the 24-patch window stretched over the grid instead of padded, one RoPE position per patch in every layer; same accuracy, 25-35% faster at 420. The patch size is not a knob (accuracy follows the patch count); windows under 20 patches, masked or sliding windows and other global-RoPE steps were dropped. Scripts and results in `window/`.
 
 
-Measured on TensorRT 11.5: the 11.4 engines do not load there and were rebuilt from their ONNX; they reproduce the section 7/8 numbers (420: AP@0.5 0.654, 700: 0.829). Eager runs: `window/patch_size.py` (300 COCO val2017 images, `person`, score 0.5, FP16; results `window/patch_size.csv`, one row per run, per-image rows of the 1000-image runs in `window/patch_size_rows.npz` for `tools/compare.py runs <run name>`; plot `window/window_sweep.png`, `window/window_sweep_plot.py`; console log of the patch-size runs `window/patch_size.log`). Engines: `tools/compare.py engines` (boxes of every engine rescaled to a 420 frame, `--boot` paired bootstrap over images, `--classes/--cls` for one slot of a multi-class engine) and `tools/bench.py --engines` (GPU at 52-61 C at every start, two rounds within 1%). Results: `window/engines.csv` (one row per engine per comparison, with the per-object and bootstrap columns) and `window/bench.csv`.
+Measured on TensorRT 11.5: the 11.4 engines do not load there and were rebuilt from their ONNX; they reproduce the section 5/8 numbers (420: AP@0.5 0.654, 700: 0.829). Eager runs: `window/patch_size.py` (300 COCO val2017 images, `person`, score 0.5, FP16; results `window/patch_size.csv`, one row per run, per-image rows of the 1000-image runs in `window/patch_size_rows.npz` for `tools/compare.py runs <run name>`; plot `window/window_sweep.png`, `window/window_sweep_plot.py`; console log of the patch-size runs `window/patch_size.log`). Engines: `tools/compare.py engines` (boxes of every engine rescaled to a 420 frame, `--boot` paired bootstrap over images, `--classes/--cls` for one slot of a multi-class engine) and `tools/bench.py --engines` (GPU at 52-61 C at every start, two rounds within 1%). Results: `window/engines.csv` (one row per engine per comparison, with the per-object and bootstrap columns) and `window/bench.csv`.
 
 ### The number of patches decides, not their size
 
@@ -389,7 +332,7 @@ At 280 (H20) the pad-free window loses: AP@0.5 0.452 with w24 (4 zero rows and c
 
 ### What ships (defaults since 2026-12-19, the user's call)
 
-`fix = true` in the export config (default; `--fix` on the command line before the configs) gathers the four imgsz != 1008 fixes: the 71/72 decoder grid and the box size in cells / 72 (section 7), the stretched ViT window and one RoPE position per patch. `fix = false` exports stock SAM3 for comparison (no box patches, 24-patch windows padded, global RoPE squeezed into 0..24) and adds `_stock` to the engine folder. There are no separate window and RoPE settings; research scripts set the module globals of `fix.py` (`fix.VIT_WINDOW`, `GLOBAL_ROPE`, `BOX_SIZE_FIX`, or `fix.set_fix`; in `export.py` before 2026-12-19).
+`fix = true` in the export config (default; `--fix` on the command line before the configs) gathers the four imgsz != 1008 fixes: the 71/72 decoder grid and the box size in cells / 72 (section 5), the stretched ViT window and one RoPE position per patch. `fix = false` exports stock SAM3 for comparison (no box patches, 24-patch windows padded, global RoPE squeezed into 0..24) and adds `_stock` to the engine folder. There are no separate window and RoPE settings; research scripts set the module globals of `fix.py` (`fix.VIT_WINDOW`, `GLOBAL_ROPE`, `BOX_SIZE_FIX`, or `fix.set_fix`; in `export.py` before 2026-12-19).
 
 - Window (`VIT_WINDOW = "auto"`): n = max(1, H // 24) windows per side of max(24, ceil(H / n)). Below imgsz 336 (H < 24) one 24-window, padded as stock; 336-658 one global window; 672-994 2 x 2 of 24-35; 1008 3 x 3 of 24 as trained. A remainder of up to n - 1 patches is still zero-padded (not masked) in the engine.
 - RoPE: windows use positions 0..w-1, the 4 global layers one position per patch (`GLOBAL_ROPE = "one"`; `interp`, `third` for experiments).
@@ -430,30 +373,30 @@ Speed:
 - **Stretched window.** Stock pads H = 30 up to 48. Three of the four 24-windows then see a thin strip, 61% of the tokens are zero keys, and TensorRT pays for a 48 x 48 grid. With n = max(1, H // 24) windows per side of at least 24 patches (one window at 336-658, 2 x 2 at 672-994, the trained 3 x 3 at 1008), windows are never smaller than in training and carry no padding. AP is unchanged (fix - box within noise for every class) and the engine runs 25-35% faster. Windows under 20 patches lose accuracy; 24 is the user's minimum. Below H 24 the padded window stays, because the pad tokens help there (+0.023 at 280).
 - **Raw RoPE.** Every layer gets one position per patch. In windowed layers this is what makes stretched windows work: the stock `precompute_positions` squeezes any window into 0..24, which costs up to 0.37 AP at w10. At w24 it is the identity. In the 4 global layers `one` and `interp` are within 0.01 of each other, and `one` was chosen for consistency. It is the only fix that is not the identity at 1008: steps of 1 instead of 1/3 in the global layers, 0.878 against 0.874 on 300 images.
 
-## 11. Dropped directions
+## 8. Dropped directions
 
 **Verdict: not pursued.** Each line gives the numbers that decided it. Scripts and results were removed in the cleanup of 2026-12-19; recover them with `git show 216c018:<path>`.
 
 | direction | what decided it | removed |
 |---|---|---|
 | BF16 engines | NaN on every output, 26% slower anyway (section 2) | `research/bf16_probe.py` |
-| Generic text prompts ("object", "thing", ...) for class-agnostic detection | recall 0.21-0.42 against 0.90 with the true class names (section 6); prompt-free uses the tracker instead | `research/generic_prompts.py`, `.log` |
+| Generic text prompts ("object", "thing", ...) for class-agnostic detection | recall 0.21-0.42 against 0.90 with the true class names (section 4); prompt-free uses the tracker instead | `research/generic_prompts.py`, `.log` |
 | Decoder queries classified in the text space (could one prompt-free pass name classes?) | the query matched to a label, scored against all 80 COCO names by the model's own dot product, is right 0-2.6% of the time top-1 (chance 1.3%), whatever prompt decoded it: the queries do not live in the text space | `research/query_text_space.py`, `.log` |
 | SAM3.1 | the detector shows the same box shrink as SAM3 (420 width -10.3%, 71/72 grid -8.9%, 1008 -1.0%), but the multiplex checkpoint has a different architecture and is not supported | `research/results_pairs_sam31/` |
-| A constant width/height bias (`wbias`) instead of the size patch | right at the size it was tuned on (420: -0.4%), +4.7% at 700 and +7.9% at 1008 (section 7) | `research/wbias_run*.log`, `results_pairs/*wbias*` |
+| A constant width/height bias (`wbias`) instead of the size patch | right at the size it was tuned on (420: -0.4%), +4.7% at 700 and +7.9% at 1008 (section 5) | `research/wbias_run*.log`, `results_pairs/*wbias*` |
 | The width error left after the fixes (-4 to -6% at 420) | -2 to -3% of it is there at 1008 too, for every size of object (the model against COCO's box style); the rest is objects under 1-2 patches (people under 14 px: -23% at 420, -13% at 588, 0% at 1008). It depends on the size in patches, so no constant is grounded: only a larger imgsz helps | none |
-| Patch sizes other than 14 (resampled patch embedding: 10, 12, 20) | accuracy follows the patch count, not the patch size (section 10) | `research/patch_size/*_p10_*`, `_p12_`, `_p20_` results |
-| ViT windows: masked pad keys, sliding 24-windows, global RoPE in steps of 1/3 (`third`) | within noise of the plain padded window (section 10); windows under 20 patches lose accuracy, so the stretched window never goes below 24 | `*_slide*`, `*gthird*` results (the masked and minimum-window runs stay in `window/patch_size.csv`) |
+| Patch sizes other than 14 (resampled patch embedding: 10, 12, 20) | accuracy follows the patch count, not the patch size (section 7) | `research/patch_size/*_p10_*`, `_p12_`, `_p20_` results |
+| ViT windows: masked pad keys, sliding 24-windows, global RoPE in steps of 1/3 (`third`) | within noise of the plain padded window (section 7); windows under 20 patches lose accuracy, so the stretched window never goes below 24 | `*_slide*`, `*gthird*` results (the masked and minimum-window runs stay in `window/patch_size.csv`) |
 | imgsz that is not a multiple of 14, tiny grids (H = 1-3), grid shapes per stage | probes from 2026-10 whose results were never written down; what ships does not rest on them (`--imgsz` is trimmed down to a multiple of 14, 280 is the measured minimum) | `research/floor_imgsz.py`, `tiny_imgsz.py`, `grid_shapes.py` |
-| One-off engine and eager visualisers on coco128 / bus.jpg | coco128 is gone; `tools/compare.py` and `tools/vis.py` replace them on COCO val2017 | `research/eval_engine_person.py`, `infer_engine_bus.py`, `render_coco.py`, `compare_vis.py`, `prompt_free_levers.py` (its results are in section 6) |
+| One-off engine and eager visualisers on coco128 / bus.jpg | coco128 is gone; `tools/compare.py` and `tools/vis.py` replace them on COCO val2017 | `research/eval_engine_person.py`, `infer_engine_bus.py`, `render_coco.py`, `compare_vis.py`, `prompt_free_levers.py` (its results are in section 4) |
 
-## 12. Masks: the parser crop and the prompt cross-attention (2026-12-20)
+## 9. Masks: the parser crop and the prompt cross-attention (2026-12-20)
 
 **Verdict: shipped, both.** The DeepStream parser now resamples the 36 x 36 image-wide mask over the exact box (it used to cut whole cells and stretch them, shrinking every mask), and `export.py` now runs the stock mask head's prompt cross-attention it used to leave out. 420 `person` engine through the parser on COCO: mask IoU vs GT 0.545 -> 0.675, mask area vs GT 0.65 -> 0.87. Boxes and scores unchanged. Engines built before 2026-12-20 lack the cross-attention: re-export them; the parser fix needs only `libnvdsinfer_sam3.so` rebuilt (`deepstream/trt11/setup.sh`, or its last `g++` line).
 
-- **No shift anywhere in the model.** Eager FP16, first 200 COCO val2017 images with person/car/dog/cup, 420/700/1008, fix on and off (`mask_fix/run.py`, `analyze.py`): the full-resolution mask's centroid is within 0.004 of the box (<= 0.5 px at 420) of GT and of the 1008 stock mask of the same object. The 420 engine places its 36 x 36 masks like eager (mask IoU median 0.996, centroid 0.0000, area 1.000). The fixes of sections 7 and 10 help masks only through the box: at 420 stock the mask itself is fine but the box it is cut to is 14% too narrow and shifted up-left.
+- **No shift anywhere in the model.** Eager FP16, first 200 COCO val2017 images with person/car/dog/cup, 420/700/1008, fix on and off (`mask_fix/run.py`, `analyze.py`): the full-resolution mask's centroid is within 0.004 of the box (<= 0.5 px at 420) of GT and of the 1008 stock mask of the same object. The 420 engine places its 36 x 36 masks like eager (mask IoU median 0.996, centroid 0.0000, area 1.000). The fixes of sections 5 and 7 help masks only through the box: at 420 stock the mask itself is fine but the box it is cut to is 14% too narrow and shifted up-left.
 - **The shrink was the parser** (`NvDsInferParseSAM3Full`): it took cells floor(x1)..ceil(x2) of the 36 x 36 mask and nvdsosd stretched them into the box, squeezing the mask by up to 2 cells (2 x 11.7 px at 420) per axis: area 0.64-0.75 of GT, a 5-10% empty margin on every side, and per object a pull toward whichever side rounded more. Now the mask is sampled bilinearly (half-pixel centres, edge-clamped) exactly over the box at ceil(box size in cells x 2) (`MASK_OVERSAMPLE`; x1 loses 0.014 IoU, x4 or the box size in pixels gain only 0.002 more). Output convention unchanged: a float mask covering the box.
-- **The prompt cross-attention.** `Sam3MaskDecoder` lets the DETR encoder's image tokens attend to the prompt (`prompt_cross_attn` after `prompt_cross_attn_norm`, residual) before the pixel decoder; `DynamicVisionDecoderWrapper` skipped it. With it the wrapper equals transformers' `Sam3Model` at 1008 fix off (`mask_fix/hf_check.py`, 5 images: mask IoU 0.999-1.000, without 0.943-0.980; box diff <= 0.001, score diff <= 0.002, fp16 noise). It sits after the decoder, so it cannot move boxes or scores; it runs on `safe_mask`, so set-classes and open-text (empty slots included) both get it. Masks grow toward GT (eager 420 fix, area 0.905 -> 0.942, IoU +0.019; 1008 stock +0.007). Cost: one cross-attention over the 32 text tokens, < 1% of the forward (section 13).
+- **The prompt cross-attention.** `Sam3MaskDecoder` lets the DETR encoder's image tokens attend to the prompt (`prompt_cross_attn` after `prompt_cross_attn_norm`, residual) before the pixel decoder; `DynamicVisionDecoderWrapper` skipped it. With it the wrapper equals transformers' `Sam3Model` at 1008 fix off (`mask_fix/hf_check.py`, 5 images: mask IoU 0.999-1.000, without 0.943-0.980; box diff <= 0.001, score diff <= 0.002, fp16 noise). It sits after the decoder, so it cannot move boxes or scores; it runs on `safe_mask`, so set-classes and open-text (empty slots included) both get it. Masks grow toward GT (eager 420 fix, area 0.905 -> 0.942, IoU +0.019; 1008 stock +0.007). Cost: one cross-attention over the 32 text tokens, < 1% of the forward (section 10).
 - **Engine check** (420 `person`, rebuilt `fix = true`): `tools/compare.py engines` against the old engine, 300 images: AP@0.5 0.666 both, paired bootstrap -0.001 [-0.003, +0.003]; same object mean 0.000, worst -0.055 (one object), none gone, none invented. Masks (`mask_fix/engine_masks.py`, 200 images, person pairs matched by box IoU >= 0.5):
 
 | engine | mask as drawn | n | mask IoU vs GT | area pred/GT |
@@ -466,9 +409,8 @@ Speed:
 | new (+ cross-attn) | new parser crop | 497 | 0.675 | 0.874 |
 
 - What is left: 36 x 36 itself costs 0.07-0.09 mask IoU against the full-resolution logits (most at 1008, where a cell is 28 px of the input, and on small objects). A larger mask output would change the engine contract; not done.
-- `test/golden.py` could not be run (needs `test/data/coco128`, still missing); the golden covers boxes and scores only, which `compare.py` shows unchanged.
 
-## 13. Where the time goes: SAM3 block by block (2026-12-20)
+## 10. Where the time goes: SAM3 block by block (2026-12-20)
 
 **Verdict: measured, nothing changed.** The ViT is 61-78% of the TensorRT time (54-68% windowed + 7.5-10% global layers), the DETR decoder 13-19%, the DETR encoder 3-9%, the whole mask head 3-6% and the FPN neck 2%. Detections-only would save about 1.7 ms of 61 at 420 with 1 class and about 5 of 79 with 4 classes (estimated from the per-layer attribution; no mask-less engine was built). Scripts and full tables: `profile/` (`eager.py`, `trt.py`, `table.py` -> `results.txt`).
 
@@ -505,8 +447,8 @@ Eager FP16 (CUDA events, each block alone on its real inputs; peak = what the bl
 
 - **Caveat on these timings:** another program was using the GPU (25-38% utilisation, 1.4 GB) during the runs and the GPU sat at 66-84 C, so absolute ms are pessimistic and repeat to about ±15% (the same 420 engine timed 61, 68 and 81 ms in one afternoon); the shares are steadier than the ms. 1008 was not built as an engine (the user asked to skip long extra builds): eager only.
 - **Class count.** Only the DETR encoder, decoder and mask head run per class slot (the ViT runs once per image). 1 -> 4 classes at 420 b1, TensorRT: encoder 3.1 -> 7.0 ms, decoder 11.7 -> 14.1, mask head 1.7 -> 5.0; total +18 ms, so each extra class costs about 6 ms. The pixel decoder (the one real cost in the mask head) scales linearly with the slots: 0.85 -> 3.2 ms.
-- **Eager vs TensorRT.** The eager DETR decoder takes ~50 ms for 8-33 GFLOP whatever the case: it is many small ops (6 layers, box-relative position bias, ref-point MLP, per-layer heads) and launch-bound. TensorRT fuses them into ~485 Myelin kernels and still spends 12-14 ms there, the most per FLOP of any block. At 420 the windowed layers cost the same as the global ones (the stretched window is one 30 x 30 window = global, section 10); at 1008 a global layer costs 1.4x a windowed one (21.4 vs 15.7 ms eager).
-- **What this suggests**, not tried: (1) the ViT is the bill: pruning sub-blocks (`prune.py`, section 8) or a smaller imgsz is where time comes from; a distilled or INT8 ViT would be the next lever (INT8 is outside the FP16 rule and would need the user); (2) the decoder is overhead-bound, not compute-bound: CUDA graphs in the runtime (measured below: no gain) or the heads on the last decoder layer only (done below: no gain); (3) the mask head is not a bottleneck (2-6%); dropping it saves ~3% at 1 class.
+- **Eager vs TensorRT.** The eager DETR decoder takes ~50 ms for 8-33 GFLOP whatever the case: it is many small ops (6 layers, box-relative position bias, ref-point MLP, per-layer heads) and launch-bound. TensorRT fuses them into ~485 Myelin kernels and still spends 12-14 ms there, the most per FLOP of any block. At 420 the windowed layers cost the same as the global ones (the stretched window is one 30 x 30 window = global, section 7); at 1008 a global layer costs 1.4x a windowed one (21.4 vs 15.7 ms eager).
+- **What this suggests**, not tried: (1) the ViT is the bill: pruning sub-blocks (`prune.py`, section 6) or a smaller imgsz is where time comes from; a distilled or INT8 ViT would be the next lever (INT8 is outside the FP16 rule and would need the user); (2) the decoder is overhead-bound, not compute-bound: CUDA graphs in the runtime (measured below: no gain) or the heads on the last decoder layer only (done below: no gain); (3) the mask head is not a bottleneck (2-6%); dropping it saves ~3% at 1 class.
 
 **Tried 2026-12-20, both without a gain (baked `person`, 420, FP16, `trtexec --loadEngine`, one engine per process, GPU at 58-61 C, another program holding ~1.65 GB and 32-40% of the GPU the whole time, so absolute ms are ~30% above the table above):**
 - **Heads on the last decoder layer only** (`_decode` now runs `box_head` and `dot_product_scoring` on `intermediate_hidden_states[-1:]`, shipped in `export.py`). PyTorch forward old vs new (separate processes, same weights, batch 2): masks identical, scores and classes identical, 6 of 2400 box values one fp16 ulp apart (0.1 px; the 1-layer matmul picks another kernel than the 6-layer one). Engine vs the previous one on COCO val2017, 300 images: AP@0.5 0.666 both, every matched box and score identical (paired bootstrap [0, 0]). The ONNX has 15414 nodes against 15404 (the slices), so the graph did not shrink: TensorRT already dropped the unused layers. Median GPU compute, 3 runs each, old / new: batch 1 79.7, 80.7, 79.7 / 80.2, 79.3, 80.2 ms; batch 4 284.4, 292.4, 285.7 / 291.7, 277.0, 284.1 ms: same within the spread (about 2-3%). `baked_car_truck` and `text` were not re-exported (nothing to gain).

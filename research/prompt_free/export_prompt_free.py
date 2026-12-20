@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prompt-free SAM3 (parked research, research/NOTES.md section 6): the SAM3 tracker segments everything from a grid of points, no text, no class.
+"""Prompt-free SAM3 (parked research, research/NOTES.md section 4): the SAM3 tracker segments everything from a grid of points, no text, no class.
 pixel_values [1,3,S,S] fp32 -> detections [1,3P,6] (x1 y1 x2 y2 score cls_id = 0; box = the mask's extent, score = the tracker's predicted IoU)
 + masks [1,3P,S/14*4,S/14*4] probabilities, 3 masks per point at the decoder's resolution, batch 1. The raw output needs the host post-process
 of infer_prompt_free.py; it is not an engine of the contract ovd/1 (no manifest.json) and no pipeline runs it.

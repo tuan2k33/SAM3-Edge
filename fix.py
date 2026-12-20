@@ -1,4 +1,4 @@
-"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 7 and 10). Importing this module applies the two decoder box patches;
+"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 5 and 7). Importing this module applies the two decoder box patches;
 apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the default) = the 4 fixes, set_fix(False) = stock SAM3.
 
     BOX_SIZE_FIX  w, h of each query's reference box given in cells / 72 (the grid patch is switched by set_fix)
@@ -19,7 +19,7 @@ _TRAIN_WINDOW = 24
 
 def resolve_window(choice, H):
     """VIT_WINDOW for a grid of H x H patches: auto (n = max(1, H // 24) windows per side of max(24, ceil(H / n)): the trained 24-window,
-    stretched instead of padded), 24 (stock: always 24, the grid padded to a multiple of 24), global (one window = H) or N (research/NOTES.md section 10)."""
+    stretched instead of padded), 24 (stock: always 24, the grid padded to a multiple of 24), global (one window = H) or N (research/NOTES.md section 7)."""
     if choice == "global": return H
     if choice == "auto":
         n = max(1, H // _TRAIN_WINDOW)
