@@ -165,7 +165,7 @@ def cmd_engines(a):
     res, tps = {}, {}
     for S, path in specs:
         S = int(S); f = REF / S
-        raw = trt_run.run(path, S, loaders)
+        raw = trt_run.run(path, S, loaders, a.classes)
         res[path] = {n: nms(np.concatenate([d[:, :4] * f, d[:, 4:]], 1)[d[:, 5].round() == SLOT]) for n, d in raw.items()}
     out = {}
     print(f"{len(imgs)} images, {sum(map(len, GT.values()))} labelled {CLS}, score threshold {T}, boxes in a {REF} frame\n")

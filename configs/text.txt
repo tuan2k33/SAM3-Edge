@@ -3,6 +3,7 @@ mode = text
 imgsz = 420
 fix = true
 k_max = 5
+compact_slots = false
 checkpoint = facebook/sam3
 opset = 17
 device = cpu

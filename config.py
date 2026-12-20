@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PATCH = 14
 MODES = ("baked", "text")
 DEFAULTS = dict(mode="", imgsz="420", fix="true", checkpoint="facebook/sam3", opset="17", device="cpu",
-                min_batch="1", opt_batch="4", max_batch="", classes="", k_max="5", trt_args="", prune="")
+                min_batch="1", opt_batch="4", max_batch="", classes="", k_max="5", compact_slots="false", trt_args="", prune="")
 MAX_BATCH = {"baked": 16, "text": 4}
 CONTRACT = "ovd/1"
 CTX_LEN = 32
@@ -50,16 +50,19 @@ def read(path, sets=()):
         imgsz -= imgsz % PATCH
     fix = raw["fix"].strip().lower()
     assert fix in ("true", "false"), f"fix must be true or false, not {raw['fix']!r}"
+    compact = raw["compact_slots"].strip().lower()
+    assert compact in ("true", "false"), f"compact_slots must be true or false, not {raw['compact_slots']!r}"
+    assert compact == "false" or raw["mode"] == "text", "compact_slots applies to the text mode only"
     return dict(
         path=os.path.abspath(path), mode=raw["mode"], imgsz=imgsz, fix=fix == "true", checkpoint=raw["checkpoint"], opset=int(raw["opset"]),
         device=raw["device"], min_batch=int(raw["min_batch"]), opt_batch=int(raw["opt_batch"]),
         max_batch=int(raw["max_batch"]) if raw["max_batch"].strip() else MAX_BATCH[raw["mode"]],
-        classes=[c.strip() for c in raw["classes"].split(",") if c.strip()], k_max=int(raw["k_max"]),
+        classes=[c.strip() for c in raw["classes"].split(",") if c.strip()], k_max=int(raw["k_max"]), compact_slots=compact == "true",
         trt_args=raw["trt_args"], prune=parse_prune(raw["prune"]))
 
 
 def variant_tag(cfg):
-    return ("_pruned" if cfg["prune"] else "") + ("" if cfg["fix"] else "_stock")
+    return ("_compact" if cfg["compact_slots"] else "") + ("_pruned" if cfg["prune"] else "") + ("" if cfg["fix"] else "_stock")
 
 
 def engine_dir(cfg, classes=None):
@@ -87,6 +90,8 @@ def manifest(cfg, classes=None):
                                               outputs=dict(features="text_features", mask="text_mask")))
     m["source"] = dict(exporter="SAM3-Edge export.py", mode=mode, checkpoint=cfg["checkpoint"], fix=cfg["fix"],
                        prune=[f"{a}:{k}" for a, k in cfg["prune"]])
+    if mode == "text":
+        m["source"]["compact_slots"] = cfg["compact_slots"]
     return m
 
 
