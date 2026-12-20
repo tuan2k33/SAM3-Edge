@@ -18,8 +18,12 @@ CTX_LEN = 32
 TEXT_DIM = 256
 
 
+def class_label(c):
+    return c.split("@", 1)[0].strip()
+
+
 def normalize_class(c):
-    return "-".join(c.strip().split())
+    return "-".join(class_label(c).split())
 
 
 def parse_prune(text):
@@ -78,7 +82,7 @@ def manifest(cfg, classes=None):
              input=dict(name="pixel_values", size=S, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5),
              outputs=dict(detections="detections", masks="masks"), max_batch=cfg["max_batch"])
     if mode == "baked":
-        m["classes"] = dict(mode="baked", labels=list(classes))
+        m["classes"] = dict(mode="baked", labels=[class_label(c) for c in classes])
     else:
         m["classes"] = dict(mode="text", k_max=cfg["k_max"], max_len=CTX_LEN, dim=TEXT_DIM,
                             inputs=dict(features="text_features", mask="text_mask"),

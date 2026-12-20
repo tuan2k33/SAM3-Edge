@@ -293,6 +293,13 @@ def encode_concepts(model, processor, classes):
     embeds, masks = [], []
     dev = next(model.parameters()).device
     for cls in classes:
+        if "@" in cls:
+            label, path = (x.strip() for x in cls.split("@", 1))
+            saved = torch.load(os.path.join(ROOT, path))
+            embeds.append(saved["text_features"][:1].to(dev, next(model.parameters()).dtype))
+            masks.append(saved["text_mask"][:1].to(dev, torch.long))
+            print(f"  [+] '{label}'  learned prompt {path}, {int(masks[-1].sum())} tokens")
+            continue
         inp = processor(text=cls, return_tensors="pt")
         inp = {k: v.to(dev) for k, v in inp.items()}
         with torch.no_grad():
