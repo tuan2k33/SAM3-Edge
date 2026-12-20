@@ -10,7 +10,6 @@ output/
 
 # build artifacts
 *.so
-deepstream/test/test_parser
 __pycache__/
 *.pyc
 

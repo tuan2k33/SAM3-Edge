@@ -1,6 +1,0 @@
-1000 images, 2199 labelled person, score threshold 0.5, boxes in a 420 frame
-
-448 sam3_448_set-classes_person_win32
-  recall 0.659 (1450/2199)  precision 0.752 (478 wrong of 1928)  AP@0.5 0.685
-  matched 1450: width -4.6% height -0.7% IoU 0.813 | >=2%: width -1.2% height +0.9% IoU 0.876
-  by label width: 0-14: 105/566 -19% 0.62  14-28: 248/427 -9% 0.71  28-56: 402/476 -5% 0.80  56-112: 348/371 -1% 0.86  112-: 347/359 -0% 0.92
