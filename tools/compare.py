@@ -1,21 +1,23 @@
 """Compare engines, or eager research runs, on COCO val2017.
 
-  engines  set-classes TensorRT engines on the same images, any imgsz: every engine's boxes are rescaled to a 420 x 420 frame (label widths and
+  engines  baked TensorRT engines on the same images, any imgsz: every engine's boxes are rescaled to a 420 x 420 frame (label widths and
            buckets in pixels of a 420 image). Against the ground truth (crowd regions ignored): recall and precision at --thr, AP@0.5, width/height
            error and IoU of the matched boxes, recall by label width. Against the first engine, box by box (same object = IoU >= 0.5): score change
            of the same object (mean, median, worst 10%, how many fall under --thr or are gone) and new boxes over --thr (a real object, a box the
            reference had with a lower score, or an invented one). --classes: the engines' baked class list, --cls: the one to evaluate (default the
            first). --boot B: paired bootstrap over images, 95% interval of the AP@0.5 difference of each engine minus the first.
-  runs     the same paired bootstrap between research/window/patch_size.py results (per-image rows in <run>.rows.npz next to each JSON).
+  runs     the same paired bootstrap between research/window/patch_size.py results: a <run>.json with its <run>.rows.npz next to it, or the name of
+           a run of 2026-12 (research/window/patch_size.csv, per-image rows in research/window/patch_size_rows.npz).
 
     python tools/compare.py engines [420:]weight/<reference>/sam3.engine [588:]weight/<changed>/sam3.engine [--imgsz 420] [--n 300] [--thr 0.5] [--boot 1000]
-    python tools/compare.py runs research/window/patch_size/<ref>.json research/window/patch_size/<other>.json [--boot 1000]"""
-import argparse, json, os, sys, zipfile
+    python tools/compare.py runs 448_p14_-_shipped_w32_raw_mask_gone_n1000 output/patch_size/<other>.json [--boot 1000]"""
+import argparse, csv, json, os, sys, zipfile
 from collections import defaultdict
 
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WINDOW = os.path.join(ROOT, "research", "window")
 sys.path.insert(0, os.path.join(ROOT, "test"))
 T, REF = 0.5, 420
 BUCKETS = [(0, 14), (14, 28), (28, 56), (56, 112), (112, 1e9)]
@@ -41,7 +43,16 @@ def boot_ci(base, other, names, b):
 
 
 def load_run(p):
-    r = json.load(open(p)); z = np.load(p.replace(".json", ".rows.npz"))
+    if os.path.exists(p):
+        r = json.load(open(p)); z = np.load(p.replace(".json", ".rows.npz"))
+    else:
+        run = os.path.basename(p).removesuffix(".json")
+        r = next((dict(row) for row in csv.DictReader(open(os.path.join(WINDOW, "patch_size.csv"))) if row["run"] == run), None)
+        assert r is not None, f"{p}: no such file, and no run {run!r} in research/window/patch_size.csv"
+        r["ap50"] = float(r["ap50"])
+        allz = np.load(os.path.join(WINDOW, "patch_size_rows.npz"))
+        assert f"{run}:image_id" in allz, f"{run} has no per-image rows (only the n1000 runs kept them)"
+        z = {k: allz[f"{run}:{k}"] for k in ("image_id", "ngt", "img", "score", "tp")}
     per = {int(i): [[], int(g)] for i, g in zip(z["image_id"], z["ngt"])}
     for i, sc, t in zip(z["img"], z["score"], z["tp"]): per[int(z["image_id"][i])][0].append((float(sc), int(t)))
     r["per_img"] = per

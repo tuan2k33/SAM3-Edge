@@ -1,28 +1,47 @@
-"""Offline analysis of the (GT box, predicted box) pairs written by collect_box_pairs.py (CPU only).
+"""Offline analysis of the (GT box, predicted box) pairs collected by collect_box_pairs.py (CPU only).
 
 Errors are prediction - GT. In PATCHES: coordinate error (normalised to the image) / (14 / content), where `content`
 is the resolution of the image content (the network input for plain sizes, e.g. 420; 420 for "420in1008").
 Only pairs with IoU >= --min-iou are used for the error statistics (default 0.5, to keep gross mismatches out).
+The runs of 2026-10/11 are in runs.csv (one row per run: size, variant, images, GT count, ...) and pairs.csv (one row per pair, by run);
+--dir reads the per-run JSON files of a new collect_box_pairs.py run instead.
 
-    python research/box_fix/analyze_box_pairs.py [--dir research/box_fix/results_pairs] [--min-iou 0.5]
+    python research/box_fix/analyze_box_pairs.py [--set first|held] [--dir output/box_pairs] [--min-iou 0.5]
 """
-import argparse, glob, json, os
+import argparse, csv, glob, json, os
+from collections import defaultdict
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
-ap.add_argument("--dir", default=os.path.join(HERE, "results_pairs"))
+ap.add_argument("--dir", help="per-run JSON files from collect_box_pairs.py (default: runs.csv + pairs.csv next to this script)")
 ap.add_argument("--min-iou", type=float, default=0.5)
 ap.add_argument("--set", choices=["first", "held"], default="first",
-                help="first = the first 64 images (exploration); held = images 65-128 (held-out validation, *_s64.json)")
+                help="first = the first 64 images (exploration); held = images 65-128 (held-out validation, *_s64)")
 args = ap.parse_args()
 
+
+def load_csv():
+    pairs = defaultdict(list)
+    for row in csv.DictReader(open(os.path.join(HERE, "pairs.csv"))):
+        pairs[row.pop("run")].append([float(v) for v in row.values()])
+    out = []
+    for row in csv.DictReader(open(os.path.join(HERE, "runs.csv"))):
+        r = dict(size=row["size"], variant=row["variant"], **{k: int(row[k]) for k in ("nimg", "content", "canvas", "gt", "npred", "tp50")})
+        r["pairs"] = pairs[row["run"]]
+        out.append((row["run"], r))
+    return out
+
+
+def load_dir(d):
+    return [(os.path.basename(f)[:-5], json.load(open(f))) for f in sorted(glob.glob(os.path.join(d, "*.json")))]
+
+
 runs = {}
-for f in sorted(glob.glob(os.path.join(args.dir, "*.json"))):
-    held = f.endswith("_s64.json")
-    if held != (args.set == "held"):
+for name, r in (load_dir(args.dir) if args.dir else load_csv()):
+    if name.endswith("_s64") != (args.set == "held"):
         continue
-    r = json.load(open(f)); runs[(r["size"], r["variant"])] = r
+    runs[(r["size"], r["variant"])] = r
 
 
 def key(k):

@@ -17,7 +17,7 @@ tokens, evenly spaced from 0 to H-w, each token takes the output of the window w
 the one used by mask/slide (no mask) on one image and exits.
 
     HF_TOKEN=offline HF_HUB_OFFLINE=1 python research/window/patch_size.py --variants 420:14 420:10 420>588:14 588:14 [--kernels pi up] [--boxfix none size] [--windows 24 10] [--n 300]
-Results go to research/window/patch_size/<variant>_<kernel>_<boxfix>[_w<window>, if not 24].json (existing files are skipped) and a table to stdout."""
+Results go to output/patch_size/<variant>_<kernel>_<boxfix>[_w<window>, if not 24].json (existing files are skipped) and a table to stdout."""
 import argparse, json, os, subprocess, sys, time, zipfile
 from collections import defaultdict
 
@@ -46,7 +46,7 @@ ap.add_argument("--gstep", nargs="+", default=["interp"], choices=["interp", "th
 ap.add_argument("--sanity", action="store_true")
 ap.add_argument("--cls", default="person"); ap.add_argument("--n", type=int, default=300); ap.add_argument("--thr", type=float, default=0.5)
 ap.add_argument("--coco", default=os.path.join(ROOT, "test", "data", "coco"))
-ap.add_argument("--out", default=os.path.join(ROOT, "research", "window", "patch_size"))
+ap.add_argument("--out", default=os.path.join(ROOT, "output", "patch_size"))
 ap.add_argument("--timing", type=int, default=30); ap.add_argument("--max-temp", type=int, default=70)
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)

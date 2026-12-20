@@ -1,0 +1,17 @@
+log,round,engine,batch,ms,temp_start,temp_end
+bench_prune,1,sam3_420_set-classes_person,1,67.9,61,73
+bench_prune,1,sam3_420_set-classes_person,4,229.7,61,76
+bench_prune,1,sam3_420_set-classes_person_pruned,1,53.8,62,73
+bench_prune,1,sam3_420_set-classes_person_pruned,4,176.8,61,75
+bench_prune,1,sam3_420_set-classes_person_car_chair_cup_dog,1,89.8,61,73
+bench_prune,1,sam3_420_set-classes_person_car_chair_cup_dog,4,321.7,61,76
+bench_prune,1,sam3_420_set-classes_person_car_chair_cup_dog_pruned,1,76.0,62,74
+bench_prune,1,sam3_420_set-classes_person_car_chair_cup_dog_pruned,4,269.8,60,71
+bench_prune,2,sam3_420_set-classes_person,1,68.8,62,73
+bench_prune,2,sam3_420_set-classes_person,4,225.4,61,75
+bench_prune,2,sam3_420_set-classes_person_pruned,1,53.9,61,72
+bench_prune,2,sam3_420_set-classes_person_pruned,4,178.4,60,74
+bench_prune,2,sam3_420_set-classes_person_car_chair_cup_dog,1,88.4,60,69
+bench_prune,2,sam3_420_set-classes_person_car_chair_cup_dog,4,317.0,59,70
+bench_prune,2,sam3_420_set-classes_person_car_chair_cup_dog_pruned,1,74.6,61,72
+bench_prune,2,sam3_420_set-classes_person_car_chair_cup_dog_pruned,4,269.6,60,74

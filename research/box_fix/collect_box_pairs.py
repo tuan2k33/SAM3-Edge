@@ -1,8 +1,8 @@
 """Collect (ground-truth box, predicted box) pairs on coco128 for a given imgsz and decoder-grid variant.
 
 Raw pairs are saved (normalised to the original image) so every analysis can be redone offline on the CPU
-(see analyze_box_pairs.py). One JSON per (size, variant, nimg), written as soon as it is finished; existing files
-are skipped, so a run can be stopped and resumed.
+(analyze_box_pairs.py --dir output/box_pairs). One JSON per (size, variant, nimg), written as soon as it is finished; existing files
+are skipped, so a run can be stopped and resumed. The runs of 2026-10/11 are in runs.csv + pairs.csv.
 
 Setup: prompts are the COCO class names that have a GT box with area >= 2% of the image (at most 4 per image,
 "oracle" prompts: this measures box geometry, not false positives). Prediction: score >= 0.5, NMS 0.6, boxes
@@ -52,7 +52,7 @@ ap.add_argument("--sizes", default="420")
 ap.add_argument("--variants", default="orig")
 ap.add_argument("--nimg", type=int, default=64)
 ap.add_argument("--skip", type=int, default=0, help="skip the first K usable images (e.g. --skip 64 --nimg 64 = the held-out second half)")
-ap.add_argument("--out", default=os.path.join(HERE, "results_pairs"))
+ap.add_argument("--out", default=os.path.join(HERE, "..", "..", "output", "box_pairs"))
 ap.add_argument("--checkpoint", default="facebook/sam3", help="HF model id or a converted local directory (e.g. weight/hf_sam3.1); the processor always comes from facebook/sam3")
 args = ap.parse_args()
 os.makedirs(args.out, exist_ok=True)

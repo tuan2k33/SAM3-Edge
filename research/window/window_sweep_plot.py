@@ -1,9 +1,9 @@
-"""AP@0.5, recall and precision against the ViT window size, one panel per imgsz, from the research/window/patch_size/*.json of the window sweep (patch 14,
+"""AP@0.5, recall and precision against the ViT window size, one panel per imgsz, from research/window/patch_size.csv (the window sweep (patch 14,
 shipped box patches). Lines: raw RoPE positions with pad masking (window 24 = the trained window with masking). Markers: window 24 plain pad, window
 24 sliding (results removed, skipped), window H/3 with interpolated positions. Band: +-0.015 around the AP of window 24 plain pad.
 
     python research/window/window_sweep_plot.py"""
-import argparse, json, os
+import argparse, csv, os
 
 import matplotlib
 matplotlib.use("Agg")
@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ap = argparse.ArgumentParser()
-ap.add_argument("--dir", default=os.path.join(ROOT, "research", "window", "patch_size"))
+ap.add_argument("--csv", default=os.path.join(ROOT, "research", "window", "patch_size.csv"))
 ap.add_argument("--out", default=os.path.join(ROOT, "research", "window", "window_sweep.png"))
 a = ap.parse_args()
 
@@ -20,9 +20,18 @@ REFS = [("", "w24, plain pad", "s"), ("_slide", "w24, sliding windows", "^"), (N
 INK, MUTED = "#1f1f1f", "#6b6b6b"
 
 
+def num(v):
+    try:
+        return float(v)
+    except ValueError:
+        return v
+
+
+RUNS = {row["run"]: {k: num(v) for k, v in row.items()} for row in csv.DictReader(open(a.csv))}
+
+
 def load(size, suf):
-    p = os.path.join(a.dir, f"{size}_p14_-_shipped{suf}.json")
-    return json.load(open(p)) if os.path.exists(p) else None
+    return RUNS.get(f"{size}_p14_-_shipped{suf}")
 
 
 fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
