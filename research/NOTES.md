@@ -1,6 +1,6 @@
 # Notes
 
-What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md) and [deepstream/GUIDE.md](../deepstream/GUIDE.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 11; their scripts were removed and come back with `git show 216c018:<path>`. Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
+What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md) and [deepstream/GUIDE.md](../deepstream/GUIDE.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 11; their scripts were removed and come back with `git show 216c018:<path>`. Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
 
 ## 1. TensorRT 10 vs 11, and the fp32 image input
 
@@ -444,3 +444,64 @@ Speed:
 | ViT windows: masked pad keys, sliding 24-windows, global RoPE in steps of 1/3 (`third`) | within noise of the plain padded window (section 10); windows under 20 patches lose accuracy, so the stretched window never goes below 24 | `*_slide*`, `*gthird*` results (the masked and minimum-window runs stay in `window/patch_size/`) |
 | imgsz that is not a multiple of 14, tiny grids (H = 1-3), grid shapes per stage | probes from 2026-10 whose results were never written down; what ships does not rest on them (`--imgsz` is trimmed down to a multiple of 14, 280 is the measured minimum) | `research/floor_imgsz.py`, `tiny_imgsz.py`, `grid_shapes.py` |
 | One-off engine and eager visualisers on coco128 / bus.jpg | coco128 is gone; `tools/compare.py` and `tools/vis.py` replace them on COCO val2017 | `research/eval_engine_person.py`, `infer_engine_bus.py`, `render_coco.py`, `compare_vis.py`, `prompt_free_levers.py` (its results are in section 6) |
+
+## 12. Masks: the parser crop and the prompt cross-attention (2026-12-20)
+
+**Verdict: shipped, both.** The DeepStream parser now resamples the 36 x 36 image-wide mask over the exact box (it used to cut whole cells and stretch them, shrinking every mask), and `export.py` now runs the stock mask head's prompt cross-attention it used to leave out. 420 `person` engine through the parser on COCO: mask IoU vs GT 0.545 -> 0.675, mask area vs GT 0.65 -> 0.87. Boxes and scores unchanged. Engines built before 2026-12-20 lack the cross-attention: re-export them; the parser fix needs only `libnvdsinfer_sam3.so` rebuilt (`deepstream/trt11/setup.sh`, or its last `g++` line).
+
+- **No shift anywhere in the model.** Eager FP16, first 200 COCO val2017 images with person/car/dog/cup, 420/700/1008, fix on and off (`mask_fix/run.py`, `analyze.py`): the full-resolution mask's centroid is within 0.004 of the box (<= 0.5 px at 420) of GT and of the 1008 stock mask of the same object. The 420 engine places its 36 x 36 masks like eager (mask IoU median 0.996, centroid 0.0000, area 1.000). The fixes of sections 7 and 10 help masks only through the box: at 420 stock the mask itself is fine but the box it is cut to is 14% too narrow and shifted up-left.
+- **The shrink was the parser** (`NvDsInferParseSAM3Full`): it took cells floor(x1)..ceil(x2) of the 36 x 36 mask and nvdsosd stretched them into the box, squeezing the mask by up to 2 cells (2 x 11.7 px at 420) per axis: area 0.64-0.75 of GT, a 5-10% empty margin on every side, and per object a pull toward whichever side rounded more. Now the mask is sampled bilinearly (half-pixel centres, edge-clamped) exactly over the box at ceil(box size in cells x 2) (`MASK_OVERSAMPLE`; x1 loses 0.014 IoU, x4 or the box size in pixels gain only 0.002 more). Output convention unchanged: a float mask covering the box.
+- **The prompt cross-attention.** `Sam3MaskDecoder` lets the DETR encoder's image tokens attend to the prompt (`prompt_cross_attn` after `prompt_cross_attn_norm`, residual) before the pixel decoder; `DynamicVisionDecoderWrapper` skipped it. With it the wrapper equals transformers' `Sam3Model` at 1008 fix off (`mask_fix/hf_check.py`, 5 images: mask IoU 0.999-1.000, without 0.943-0.980; box diff <= 0.001, score diff <= 0.002, fp16 noise). It sits after the decoder, so it cannot move boxes or scores; it runs on `safe_mask`, so set-classes and open-text (empty slots included) both get it. Masks grow toward GT (eager 420 fix, area 0.905 -> 0.942, IoU +0.019; 1008 stock +0.007). Cost: one cross-attention over the 32 text tokens, < 1% of the forward (section 13).
+- **Engine check** (420 `person`, rebuilt `fix = true`): `tools/compare.py engines` against the old engine, 300 images: AP@0.5 0.666 both, paired bootstrap -0.001 [-0.003, +0.003]; same object mean 0.000, worst -0.055 (one object), none gone, none invented. Masks (`mask_fix/engine_masks.py`, 200 images, person pairs matched by box IoU >= 0.5):
+
+| engine | mask as drawn | n | mask IoU vs GT | area pred/GT |
+|---|---|---|---|---|
+| old | 36x36 image-wide, resized to the frame | 496 | 0.662 | 0.842 |
+| old | old parser crop | 496 | 0.545 | 0.650 |
+| old | new parser crop | 496 | 0.654 | 0.829 |
+| new (+ cross-attn) | 36x36 image-wide, resized to the frame | 497 | 0.681 | 0.888 |
+| new (+ cross-attn) | old parser crop | 497 | 0.565 | 0.692 |
+| new (+ cross-attn) | new parser crop | 497 | 0.675 | 0.874 |
+
+- What is left: 36 x 36 itself costs 0.07-0.09 mask IoU against the full-resolution logits (most at 1008, where a cell is 28 px of the input, and on small objects). A larger mask output would change the engine contract; not done.
+- `test/golden.py` could not be run (needs `test/data/coco128`, still missing); the golden covers boxes and scores only, which `compare.py` shows unchanged.
+
+## 13. Where the time goes: SAM3 block by block (2026-12-20)
+
+**Verdict: measured, nothing changed.** The ViT is 61-78% of the TensorRT time (54-68% windowed + 7.5-10% global layers), the DETR decoder 13-19%, the DETR encoder 3-9%, the whole mask head 3-6% and the FPN neck 2%. Detections-only would save about 1.7 ms of 61 at 420 with 1 class and about 5 of 79 with 4 classes (estimated from the per-layer attribution; no mask-less engine was built). Scripts and full tables: `profile/` (`eager.py`, `trt.py`, `table.py` -> `results.txt`).
+
+TensorRT 11.5, `--dumpProfile --separateProfileRun`, per-layer times grouped back to blocks by the ONNX node names in the layer names; Myelin kernels without a name (half the time) go to the nearest named layer of the same Myelin graph, so a residual add + LayerNorm between two ViT layers lands in the earlier one; 1-4% stays unattributed (input cast, the `rep()` expands of the class slots, two pixel-decoder GroupNorms). Per-layer profiling adds 12-26% overhead, so block times are scaled to the unprofiled median. Context memory is the engine's (at its max profile batch: 16 for the 1-class engine, 4 for the 4-class one); the weights are another ~920 MB.
+
+| block (TensorRT) | 420 b1 1 class | 420 b1 4 classes | 420 b4 1 class |
+|---|---|---|---|
+| patch embed + pos | 0.1 ms (0.2%) | 0.1 (0.2%) | 0.5 (0.2%) |
+| ViT, 28 windowed layers | 37.1 (60.8%), 1.33 per layer | 42.7 (53.8%) | 144.9 (67.8%) |
+| ViT, 4 global layers (7, 15, 23, 31) | 5.4 (8.8%), 1.34 per layer | 6.0 (7.5%) | 20.8 (9.7%) |
+| FPN neck | 1.2 (2.0%) | 1.3 (1.7%) | 4.8 (2.2%) |
+| DETR encoder | 3.1 (5.1%) | 7.0 (8.8%) | 6.9 (3.2%) |
+| DETR decoder + box/score heads | 11.7 (19.1%) | 14.1 (17.8%) | 28.1 (13.1%) |
+| mask: prompt cross-attn | 0.45 (0.7%) | 0.48 (0.6%) | 0.62 (0.3%) |
+| mask: pixel decoder | 0.85 (1.4%) | 3.2 (4.1%) | 3.7 (1.7%) |
+| mask: instance projection, embedder + einsum, resize 36 | 0.39 (0.6%) | 1.3 (1.7%) | 1.4 (0.6%) |
+| unattributed | 0.7 (1.1%) | 3.1 (3.9%) | 2.3 (1.1%) |
+| total (GPU compute median) | 61.0 | 79.3 | 213.9 |
+| execution context memory | 813 MiB | 490 MiB | 813 MiB |
+
+Eager FP16 (CUDA events, each block alone on its real inputs; peak = what the block allocates on top of the 928 MB of weights; FLOPs from `torch.utils.flop_counter`):
+
+| block (eager) | 420 b1 1 class | 420 b1 4 classes | 420 b4 1 class | 1008 b1 1 class |
+|---|---|---|---|---|
+| patch embed + pos | 0.9 ms, 6 MB, 1 GFLOP | 0.5, 6, 1 | 1.2, 21, 4 | 3.2, 30, 6 |
+| ViT windowed (28) | 94.1 (52%), 27 MB, 793 | 86.7, 27, 793 | 353.7, 99, 3173 | 440.2 (69%), 142, 4376 |
+| ViT global (4) | 12.1 (7%), 27 MB, 113 | 11.8, 26, 113 | 48.8, 99, 453 | 85.5 (13%), 145, 1017 |
+| FPN neck | 2.9, 16 MB, 37 | 3.6, 16, 37 | 13.6, 58, 149 | 16.1, 82, 215 |
+| DETR encoder | 12.5, 11 MB, 21 | 14.7, 39, 83 | 15.2, 40, 83 | 23.7, 56, 256 |
+| DETR decoder + heads | 54.1 (30%), 15 MB, 8 | 49.3, 46, 33 | 48.4, 47, 33 | 43.8, 49, 21 |
+| mask head (all five parts) | 4.5 (2.5%), 30 MB, 25 | 13.2 (7%), 58, 100 | 14.3, 58, 100 | 23.3, 163, 143 |
+| end-to-end | 184 ms, peak 41 MB, 1.0 TFLOP | 197, 86, 1.16 | 525, 115, 4.0 | 618, 219, 6.0 |
+| text encoder (open-text only, per prompt change) | 21 ms, 675 MB of weights, 19 GFLOP | 21, 78 GFLOP | | 22 |
+
+- **Caveat on these timings:** another program was using the GPU (25-38% utilisation, 1.4 GB) during the runs and the GPU sat at 66-84 C, so absolute ms are pessimistic and repeat to about ±15% (the same 420 engine timed 61, 68 and 81 ms in one afternoon); the shares are steadier than the ms. 1008 was not built as an engine (the user asked to skip long extra builds): eager only.
+- **Class count.** Only the DETR encoder, decoder and mask head run per class slot (the ViT runs once per image). 1 -> 4 classes at 420 b1, TensorRT: encoder 3.1 -> 7.0 ms, decoder 11.7 -> 14.1, mask head 1.7 -> 5.0; total +18 ms, so each extra class costs about 6 ms. The pixel decoder (the one real cost in the mask head) scales linearly with the slots: 0.85 -> 3.2 ms.
+- **Eager vs TensorRT.** The eager DETR decoder takes ~50 ms for 8-33 GFLOP whatever the case: it is many small ops (6 layers, box-relative position bias, ref-point MLP, per-layer heads) and launch-bound. TensorRT fuses them into ~485 Myelin kernels and still spends 12-14 ms there, the most per FLOP of any block. At 420 the windowed layers cost the same as the global ones (the stretched window is one 30 x 30 window = global, section 10); at 1008 a global layer costs 1.4x a windowed one (21.4 vs 15.7 ms eager).
+- **What this suggests**, not tried: (1) the ViT is the bill: pruning sub-blocks (`prune.py`, section 8) or a smaller imgsz is where time comes from; a distilled or INT8 ViT would be the next lever (INT8 is outside the FP16 rule and would need the user); (2) the decoder is overhead-bound, not compute-bound: CUDA graphs in the runtime, or running the box head and scoring on the last decoder layer only (`_decode` runs them on every layer's `intermediate_hidden_states` and keeps `[-1]`; TensorRT may already drop the rest, unchecked), could cut part of its 12 ms; (3) the mask head is not a bottleneck (2-6%); dropping it saves ~3% at 1 class.

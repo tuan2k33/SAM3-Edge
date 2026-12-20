@@ -4,7 +4,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Docs, all English: `README.md` (users), `deepstream/GUIDE.md` (running the pipelines, config fields), `research/NOTES.md` (the one research record: what was tried and measured, and why, one section per direction opening with its verdict; read the matching section before changing precision, the DeepStream setup, the query count, prompt-free, pruning, the box fix or the ViT window). Do not add more Markdown files: extend these. A dropped direction gets a line in NOTES section 11 and its scripts are deleted; `research/` keeps only what a shipped decision rests on, by topic (`box_fix/`, `window/`, `prune/`); reusable tools go to `tools/`.
+Docs, all English: `README.md` (users), `deepstream/GUIDE.md` (running the pipelines, config fields), `research/NOTES.md` (the one research record: what was tried and measured, and why, one section per direction opening with its verdict; read the matching section before changing precision, the DeepStream setup, the query count, prompt-free, pruning, the box fix, the ViT window or the masks). Do not add more Markdown files: extend these. A dropped direction gets a line in NOTES section 11 and its scripts are deleted; `research/` keeps only what a shipped decision rests on, by topic (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`); reusable tools go to `tools/`.
 
 ## Environment
 
@@ -35,7 +35,7 @@ Docs, all English: `README.md` (users), `deepstream/GUIDE.md` (running the pipel
 There is no automated suite. From the repo root:
 ```bash
 VAL2017_ZIP=test/data/coco/val2017.zip .venv/bin/python test/golden.py check weight/<folder>/sam3.engine 420 test/golden/person_420.npz   # a rebuilt set-classes `person` engine
-g++ -std=c++20 -I deepstream/test deepstream/test/test_parser.cpp -o deepstream/test/test_parser && deepstream/test/test_parser   # parser logic, no DeepStream needed; delete the binary after
+g++ -std=c++17 -I deepstream/test deepstream/test/test_parser.cpp -o deepstream/test/test_parser && deepstream/test/test_parser   # parser logic, no DeepStream needed; delete the binary after
 .venv/bin/python test/infer_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 test/bus.jpg output/bus_pf.jpg [--min-area 0.003] [--max-area 1.0]
 cd test && ../.venv/bin/python eval_prompt_free.py ../weight/sam3_420_prompt-free/sam3.engine 420 200   # COCO recall, needs data/coco
 .venv/bin/python tools/bench.py --imgsz 420 --batch 1 2 4                                              # per-stage throughput; --engines A B: time engines, GPU cooled first

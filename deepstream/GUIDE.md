@@ -21,7 +21,7 @@ source deepstream/env_local.sh        # in every shell that runs a pipeline
 **A stock DeepStream install** (`/opt/nvidia/deepstream/deepstream`, its own TensorRT 10 and Python 3.12) also works: build the engines on that machine (an engine only loads in the TensorRT major version that built it) and build the plugin yourself:
 
 ```bash
-cd deepstream && g++ -shared -fPIC -O2 -std=c++20 -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
+cd deepstream && g++ -shared -fPIC -O2 -std=c++17 -o libnvdsinfer_sam3.so nvdsparsebbox_sam3.cpp \
     -I/opt/nvidia/deepstream/deepstream/includes -I/usr/local/cuda/include
 ```
 
@@ -140,5 +140,5 @@ Export configs (`configs/*.txt`, section `[export]`, read by `config.py`; `expor
 - **The resolution is fixed at export.** Only the batch is dynamic: the exporter rebuilds the ViT's rotary embeddings and re-tiles the position embedding for one grid size at trace time, so another `imgsz` means another export, not another TensorRT profile.
 - **After a prompt change**, tracks from before it keep their old class number for a few seconds, so labels can be wrong during the transition.
 - **Testing without cameras:** `python3 test/rtsp_serve.py test/data/video.mp4 2` serves `rtspt://127.0.0.1:8554/cam0` and `cam1` from an H264 mp4 (system Python, it uses `libgstrtspserver`).
-- **Parser unit test** (no DeepStream needed): `g++ -std=c++20 -I deepstream/test deepstream/test/test_parser.cpp -o deepstream/test/test_parser && deepstream/test/test_parser`.
+- **Parser unit test** (no DeepStream needed): `g++ -std=c++17 -I deepstream/test deepstream/test/test_parser.cpp -o deepstream/test/test_parser && deepstream/test/test_parser`.
 - Encoder, tracker and other pipeline pitfalls that cost time once: [research/NOTES.md](../research/NOTES.md), section 9.

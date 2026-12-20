@@ -86,6 +86,7 @@ SAM3-Edge/
 - Export settings live in `configs/<mode>.txt` (`export.py <config> [--set key=value]`) instead of command-line flags; the pipelines read the engine's imgsz from them (`[model] export = ...`). `--prune` and its fixed list are gone: `prune.py` finds the sub-blocks to leave out for your classes and images.
 - `tools/`: `compare.py` (engines on COCO val2017: AP, per object, paired bootstrap), `vis.py`, `bench.py`. Research notes in `research/NOTES.md`.
 - `fix = true` (the default) holds all four imgsz != 1008 fixes: the two decoder box patches, the trained 24 x 24 ViT window stretched to cover the grid instead of padded (windows under 20 patches lose accuracy, so it never goes below 24), and RoPE positions one per patch in all 32 ViT layers. Re-export to get them; 420 `person` on COCO val2017: AP@0.5 0.664 -> 0.665, 90 -> 67 ms per frame (batch 4: 328 -> 215 ms). `fix = false` exports stock SAM3 for comparison.
+- Masks: the DeepStream parser resamples each mask over its exact box (it used to cut whole 36 x 36 cells and stretch them, which shrank every mask), and the mask head runs the prompt cross-attention of stock SAM3 that the exporter used to leave out. 420 `person` on COCO val2017: mask IoU 0.545 -> 0.675, boxes unchanged. Rebuild `libnvdsinfer_sam3.so` and re-export to get both. The parser builds with C++17.
 
 
 **2026-11**
