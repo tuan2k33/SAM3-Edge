@@ -26,10 +26,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "test"), os.path.dirname(os.path.abspath(__file__))]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), os.path.dirname(os.path.abspath(__file__))]
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
 ORIG_COORDS = Sam3DetrDecoder._get_coords
-import export as E, fix, golden
+import export as E, fix, trt_run
 fix.VIT_WINDOW = "24"
 import window_attn as WA
 from transformers.models.sam3 import Sam3Model, Sam3Processor
@@ -70,7 +70,7 @@ for im in imgs:
 def nms(d, low=0.05):
     d = d[d[:, 4] >= low]; d = d[np.argsort(-d[:, 4])]; keep = []
     for r in d:
-        if all(golden.iou(r, k) <= 0.6 for k in keep): keep.append(r)
+        if all(trt_run.iou(r, k) <= 0.6 for k in keep): keep.append(r)
     return keep
 
 
@@ -86,7 +86,7 @@ def evaluate(dets):
     for name, keep in dets.items():
         used = set(); ngt += len(GT[name]); start = len(rows)
         for r in keep:
-            c = [(golden.iou(r, g), j) for j, g in enumerate(GT[name]) if j not in used]
+            c = [(trt_run.iou(r, g), j) for j, g in enumerate(GT[name]) if j not in used]
             i, j = max(c, default=(0.0, -1))
             if i >= 0.5:
                 used.add(j); rows.append((r[4], 1))

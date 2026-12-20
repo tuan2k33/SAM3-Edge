@@ -11,8 +11,7 @@ from collections import defaultdict
 import cv2, numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "test"))
-import golden
+import trt_run
 
 ap = argparse.ArgumentParser()
 ap.add_argument("ref"); ap.add_argument("new")
@@ -28,13 +27,13 @@ imgs = sorted(ann["images"], key=lambda i: i["id"])[:a.n]
 z = zipfile.ZipFile(f"{a.coco}/val2017.zip")
 read = lambda n: cv2.imdecode(np.frombuffer(z.read("val2017/" + n), np.uint8), cv2.IMREAD_COLOR)
 loaders = {im["file_name"]: (lambda n=im["file_name"]: read(n)) for im in imgs}
-raw = {k: golden.run(p, S, loaders) for k, p in (("ref", a.ref), ("new", a.new))}
+raw = {k: trt_run.run(p, S, loaders) for k, p in (("ref", a.ref), ("new", a.new))}
 
 
 def nms(d, low=0.05):
     d = d[d[:, 4] >= low]; d = d[np.argsort(-d[:, 4])]; keep = []
     for r in d:
-        if all(golden.iou(r, k) <= 0.6 for k in keep): keep.append(r)
+        if all(trt_run.iou(r, k) <= 0.6 for k in keep): keep.append(r)
     return keep
 
 
@@ -42,7 +41,7 @@ def match(dets, gts):
     used, tp = set(), {}
     for k, r in enumerate(dets):
         if r[4] < T: continue
-        i, j = max(((golden.iou(r, g), j) for j, g in enumerate(gts) if j not in used), default=(0.0, -1))
+        i, j = max(((trt_run.iou(r, g), j) for j, g in enumerate(gts) if j not in used), default=(0.0, -1))
         if i >= 0.5: used.add(j); tp[k] = j
     return tp
 
@@ -80,7 +79,7 @@ for c in a.classes:
         dropped = []
         for k, r in enumerate(d["ref"]):
             if r[4] < T: continue
-            i, s, q = max(((golden.iou(r, q), q[4], q) for q in d["new"]), default=(0.0, 0.0, None), key=lambda t: t[0])
+            i, s, q = max(((trt_run.iou(r, q), q[4], q) for q in d["new"]), default=(0.0, 0.0, None), key=lambda t: t[0])
             if i >= 0.5:
                 ch.append(s - r[4])
                 if s < T:
@@ -89,9 +88,9 @@ for c in a.classes:
             else: gone += 1
         for k, r in enumerate(d["new"]):
             if r[4] < T: continue
-            if any(golden.iou(r, q) >= 0.5 and q[4] >= T for q in d["ref"]): continue
+            if any(trt_run.iou(r, q) >= 0.5 and q[4] >= T for q in d["ref"]): continue
             new_n += 1
-            if k not in tp["new"] and not any(golden.iou(r, q) >= 0.5 for q in d["ref"]): invented += 1
+            if k not in tp["new"] and not any(trt_run.iou(r, q) >= 0.5 for q in d["ref"]): invented += 1
         lost = set(tp["ref"].values()) - set(tp["new"].values())
         per.append(dict(name=name, f=f, gts=gts, d=d, tp=tp, lost=len(lost), dropped=dropped, same=set(tp["ref"].values()) == set(tp["new"].values())))
     ch = np.array(ch); shifts[c] = ch

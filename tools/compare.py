@@ -18,7 +18,6 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WINDOW = os.path.join(ROOT, "research", "window")
-sys.path.insert(0, os.path.join(ROOT, "test"))
 T, REF = 0.5, 420
 BUCKETS = [(0, 14), (14, 28), (28, 56), (56, 112), (112, 1e9)]
 
@@ -73,7 +72,7 @@ def cmd_runs(a):
 
 def cmd_engines(a):
     global T
-    import cv2, golden
+    import cv2, trt_run
     T = a.thr
     ann = json.load(open(f"{a.coco}/instances_val2017.json"))
     CLS = a.cls or a.classes[0]; SLOT = a.classes.index(CLS)
@@ -93,7 +92,7 @@ def cmd_engines(a):
     def nms(d, low=0.05):
         d = d[d[:, 4] >= low]; d = d[np.argsort(-d[:, 4])]; keep = []
         for r in d:
-            if all(golden.iou(r, k) <= 0.6 for k in keep): keep.append(r)
+            if all(trt_run.iou(r, k) <= 0.6 for k in keep): keep.append(r)
         return keep
 
 
@@ -110,7 +109,7 @@ def cmd_engines(a):
         for name, keep in dets.items():
             used = set(); ngt += len(GT[name]); start = len(rows)
             for k, r in enumerate(keep):
-                c = [(golden.iou(r, g), j) for j, g in enumerate(GT[name]) if j not in used]
+                c = [(trt_run.iou(r, g), j) for j, g in enumerate(GT[name]) if j not in used]
                 i, j = max(c, default=(0.0, -1))
                 if i >= 0.5:
                     used.add(j); rows.append((r[4], 1)); tp_ids.add((name, k))
@@ -145,7 +144,7 @@ def cmd_engines(a):
         for name in ref:
             for k, row in enumerate(ref[name]):
                 if row[4] < T: continue
-                i, s = max(((golden.iou(row, q), q[4]) for q in new[name]), default=(0.0, 0.0))
+                i, s = max(((trt_run.iou(row, q), q[4]) for q in new[name]), default=(0.0, 0.0))
                 if i >= 0.5: d_old.append(row[4]); d_new.append(s); under_real += s < T and (name, k) in ref_tp
                 else: gone += 1; gone_real += (name, k) in ref_tp
         d_old, d_new = np.array(d_old), np.array(d_new); ch = d_new - d_old
@@ -153,7 +152,7 @@ def cmd_engines(a):
         for name in ref:
             for k, row in enumerate(new[name]):
                 if row[4] < T: continue
-                best = max(((golden.iou(row, q), q[4]) for q in ref[name]), default=(0.0, 0.0))
+                best = max(((trt_run.iou(row, q), q[4]) for q in ref[name]), default=(0.0, 0.0))
                 if best[0] >= 0.5 and best[1] >= T: continue
                 if (name, k) in tp_ids: real += 1
                 elif best[0] >= 0.5: promoted += 1
@@ -166,7 +165,7 @@ def cmd_engines(a):
     res, tps = {}, {}
     for S, path in specs:
         S = int(S); f = REF / S
-        raw = golden.run(path, S, loaders)
+        raw = trt_run.run(path, S, loaders)
         res[path] = {n: nms(np.concatenate([d[:, :4] * f, d[:, 4:]], 1)[d[:, 5].round() == SLOT]) for n, d in raw.items()}
     out = {}
     print(f"{len(imgs)} images, {sum(map(len, GT.values()))} labelled {CLS}, score threshold {T}, boxes in a {REF} frame\n")
