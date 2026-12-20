@@ -1,6 +1,8 @@
 # Notes
 
-What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md) and [deepstream/GUIDE.md](../deepstream/GUIDE.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 11; their scripts were removed and come back with `git show 216c018:<path>`. Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
+What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`, and the parked `prompt_free/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 11; their scripts were removed and come back with `git show 216c018:<path>`. On 2026-12-20 the raw per-run result files (JSON, logs, per-image rows) were consolidated into CSV files in their folder (`box_fix/runs.csv` + `pairs.csv`, `window/patch_size.csv` + `patch_size_rows.npz`, `window/engines.csv`, `window/bench.csv`, `prune/engines.csv`, `prune/bench.csv`; the originals: `git show 4ee50ab:<path>`).
+
+The DeepStream side (sections 3, 4, 9 and the parser half of 12) moved to its own repo, [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd), on 2026-12-20: `deepstream/trt11/` is its `setup/`, `ds9_set_classes.py`/`ds9_open_text.py` are `run_baked.py`/`run_text.py`, `nvdsparsebbox_sam3.cpp` is `parser/ovd_parser.cpp`. Paths in those sections are as they were then. Engine and mode names before 2026-12-20: `set-classes` = `baked`, `open-text` = `text` (also in the result CSVs). Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
 
 ## 1. TensorRT 10 vs 11, and the fp32 image input
 
@@ -46,7 +48,7 @@ Set `HF_HUB_OFFLINE=1` when exporting from the local HF cache: the `[Load]` step
 
 ## 3. DeepStream 9.2 on TensorRT 11 + Python 3.14, without sudo
 
-**Verdict: shipped** as `deepstream/trt11/setup.sh`: two libraries rebuilt, one symlink, the Python binding patched, no root.
+**Verdict: shipped** as `deepstream/trt11/setup.sh` (now deepstream-ovd `setup/trt11.sh`): two libraries rebuilt, one symlink, the Python binding patched, no root.
 
 
 DeepStream 9.2 is released for Ubuntu 24.04, TensorRT 10.16, CUDA 13.2, Python 3.12 (`pyservicemaker`), installed with apt and a root `install.sh`. The dev machine has Ubuntu 26.04, GStreamer 1.28, TensorRT 11.4, CUDA 13.5, Python 3.14, no sudo and no Docker. The requirement was one environment: no second TensorRT or Python next to the shared one. `deepstream/trt11/setup.sh` does all of the below.
@@ -99,12 +101,12 @@ The 200 learned object queries (`Sam3DetrDecoder.query_embed`, paper default `Q=
 
 ## 6. Prompt-free: measurements
 
-**Verdict: shipped** with all 3 masks per point at the decoder's resolution (COCO recall 0.62 raw at 420, 122 ms). Generic text prompts for the detector were dropped (recall 0.21-0.42).
+**Verdict: parked (2026-12-20, the user's call).** It worked as measured below (all 3 masks per point at the decoder's resolution, COCO recall 0.62 raw at 420, 122 ms) but needs a host post-process that no pipeline runs, so it left `export.py` and the engine contract. The code is `research/prompt_free/`: `export_prompt_free.py` (the wrapper, imports `export.py`'s shared pieces), `infer_prompt_free.py` (one image + `postprocess`), `eval_prompt_free.py` (COCO recall). Generic text prompts for the detector were dropped (recall 0.21-0.42).
 
 
-The engine output is raw: post-process it on the host (`test/infer_prompt_free.py: postprocess`: drop masks under `--min-area`, NMS by mask IoU 0.5 with the largest mask first, drop masks >= 90% inside a kept one, optional `--max-area`). Do not filter on score: the predicted IoU ranks parts above whole objects (person recall 0.60 -> 0.07 at score >= 0.7) and the object score is always >> 0 (no memory).
+The engine output is raw: post-process it on the host (`prompt_free/infer_prompt_free.py: postprocess`: drop masks under `--min-area`, NMS by mask IoU 0.5 with the largest mask first, drop masks >= 90% inside a kept one, optional `--max-area`). Do not filter on score: the predicted IoU ranks parts above whole objects (person recall 0.60 -> 0.07 at score >= 0.7) and the object score is always >> 0 (no memory).
 
-Recall = share of COCO val2017 ground-truth instances (first 200 images, 1444 instances) with a mask of IoU >= 0.5, class-less (`test/eval_prompt_free.py` for an engine, `research/prompt_free_levers.py`, removed, `git show 216c018:research/prompt_free_levers.py`, for the same wrapper in eager PyTorch). "Raw" is before the post-process, "post" after it.
+Recall = share of COCO val2017 ground-truth instances (first 200 images, 1444 instances) with a mask of IoU >= 0.5, class-less (`prompt_free/eval_prompt_free.py` for an engine, `research/prompt_free_levers.py`, removed, `git show 216c018:research/prompt_free_levers.py`, for the same wrapper in eager PyTorch). "Raw" is before the post-process, "post" after it.
 
 | imgsz | points | masks kept per point | mask size | min area | raw | post | masks per image | person raw / post | small (<1% of frame) raw / post |
 |---|---|---|---|---|---|---|---|---|---|
@@ -115,7 +117,7 @@ Recall = share of COCO val2017 ground-truth instances (first 200 images, 1444 in
 | 420 | 225 | all 3 | 120 | 0.05% | 0.62 | 0.57 | 72 | 0.60 / 0.57 | 0.44 / 0.38 |
 | 700 | 256 (stride 3) | all 3 | 200 | 0.05% | 0.74 | 0.63 | 58 | 0.77 / 0.70 | 0.56 / 0.43 |
 
-- **Shipped since 2026-11-12: all 3 masks per point at the decoder's own resolution** (bold row; `imgsz / 14 * 4` = 120 at 420, so N = 675 masks). The first engine kept the best of the 3 masks at 36x36: recall 0.35. Same latency (122 ms at batch 1, the mask decoder computes the 3 masks anyway); the engine row and the eager row agree. The 3 masks of a point are part / object / whole, and the predicted IoU picks the part too often.
+- **The engine since 2026-11-12: all 3 masks per point at the decoder's own resolution** (bold row; `imgsz / 14 * 4` = 120 at 420, so N = 675 masks). The first engine kept the best of the 3 masks at 36x36: recall 0.35. Same latency (122 ms at batch 1, the mask decoder computes the 3 masks anyway); the engine row and the eager row agree. The 3 masks of a point are part / object / whole, and the predicted IoU picks the part too often.
 - The post-process default `--min-area 0.003` costs most of the small objects; 0.0005 gives 0.57 with 72 masks per image. It is a trade of recall against the number of masks; the default was left alone.
 - imgsz helps more than anything else at equal point count (700 with 256 points beats 420 with 225 points everywhere), and it is what fixes the IoU >= 0.7 numbers (raw 0.61 vs 0.37). A 700 engine is not built: the eager wrapper ran out of memory on the 4 GB GPU with 625 points (stride 2), 256 points fit.
 - A denser grid at 420 (900 points) reached 0.72 raw in an earlier run (before the fix below), with 2700 masks to post-process; not pursued.
@@ -153,7 +155,7 @@ Small boxes gain the most: people 14-56 px wide were 23-28% too narrow and are n
 
 ### Evidence (2026-10 to 2026-11)
 
-Method: coco128 (first 64 images, 226 labelled boxes over 2% of the image; images 65-128 held out), oracle prompts (the COCO classes present, at most 4), eager FP16, score >= 0.5, NMS 0.6. Each label is paired with the best-IoU prediction of its class; statistics use pairs with IoU >= 0.5. Error = prediction - label, in % of the box size and in patches. The criterion set by the owner: the width/height error and its trend over H, within about +-15%; IoU is only a reference. Scripts: `box_fix/collect_box_pairs.py` (raw pairs into `box_fix/results_pairs/`, needs coco128) and `box_fix/analyze_box_pairs.py` (CPU), `box_fix/compare_bus.py` (bus.jpg against the 1008 model, `box_fix/sam3_bus_before_after_ref_*.jpg`). Differences under ~1% are noise at 64 images.
+Method: coco128 (first 64 images, 226 labelled boxes over 2% of the image; images 65-128 held out), oracle prompts (the COCO classes present, at most 4), eager FP16, score >= 0.5, NMS 0.6. Each label is paired with the best-IoU prediction of its class; statistics use pairs with IoU >= 0.5. Error = prediction - label, in % of the box size and in patches. The criterion set by the owner: the width/height error and its trend over H, within about +-15%; IoU is only a reference. Scripts: `box_fix/collect_box_pairs.py` (raw pairs, needs coco128; the runs of 2026-10/11 are `box_fix/runs.csv` + `box_fix/pairs.csv`) and `box_fix/analyze_box_pairs.py` (CPU, reads the CSVs), `box_fix/compare_bus.py` (bus.jpg against the 1008 model, `box_fix/sam3_bus_before_after_ref_*.jpg`). Differences under ~1% are noise at 64 images.
 
 The shrink is real and follows H: at 420 the left/top edges are right and the right/bottom edges short by 0.5-0.7 patch.
 
@@ -258,7 +260,7 @@ The same comparison with both engines exported at 700 (`--max-batch 4`), same 30
 
 ### With `--fix` (2026-12-19)
 
-`tools/compare.py engines --boot` on 1000 COCO val2017 images, imgsz 420, score 0.5, fix vs fix + `--prune` (TensorRT 11.5; logs in `prune/results/`; panels `prune/vis_person.jpg`, `prune/vis_multi.jpg` and score histograms `prune/score_shift_*.png`, made by `tools/vis.py`):
+`tools/compare.py engines --boot` on 1000 COCO val2017 images, imgsz 420, score 0.5, fix vs fix + `--prune` (TensorRT 11.5; results in `prune/engines.csv`, timings in `prune/bench.csv`; panels `prune/vis_person.jpg`, `prune/vis_multi.jpg` and score histograms `prune/score_shift_*.png`, made by `tools/vis.py`):
 
 | class (labels) | AP@0.5 | change [95% CI] | recall | precision | same object: mean / median score change | TP under 0.5 / gone / invented |
 |---|---|---|---|---|---|---|
@@ -305,7 +307,7 @@ Still open: the ranking at 1008 and for other classes than person, mean ablation
 **Verdict: shipped as `fix = true`** (the export config default, with section 7): the 24-patch window stretched over the grid instead of padded, one RoPE position per patch in every layer; same accuracy, 25-35% faster at 420. The patch size is not a knob (accuracy follows the patch count); windows under 20 patches, masked or sliding windows and other global-RoPE steps were dropped. Scripts and results in `window/`.
 
 
-Measured on TensorRT 11.5: the 11.4 engines do not load there and were rebuilt from their ONNX; they reproduce the section 7/8 numbers (420: AP@0.5 0.654, 700: 0.829). Eager runs: `window/patch_size.py` (300 COCO val2017 images, `person`, score 0.5, FP16; results `window/patch_size/*.json`, plot `window/window_sweep.png`). Engines: `tools/compare.py engines` (boxes of every engine rescaled to a 420 frame, `--boot` paired bootstrap over images, `--classes/--cls` for one slot of a multi-class engine) and `tools/bench.py --engines` (GPU at 52-61 C at every start, two rounds within 1%). Result files: `window/engines/`.
+Measured on TensorRT 11.5: the 11.4 engines do not load there and were rebuilt from their ONNX; they reproduce the section 7/8 numbers (420: AP@0.5 0.654, 700: 0.829). Eager runs: `window/patch_size.py` (300 COCO val2017 images, `person`, score 0.5, FP16; results `window/patch_size.csv`, one row per run, per-image rows of the 1000-image runs in `window/patch_size_rows.npz` for `tools/compare.py runs <run name>`; plot `window/window_sweep.png`, `window/window_sweep_plot.py`; console log of the patch-size runs `window/patch_size.log`). Engines: `tools/compare.py engines` (boxes of every engine rescaled to a 420 frame, `--boot` paired bootstrap over images, `--classes/--cls` for one slot of a multi-class engine) and `tools/bench.py --engines` (GPU at 52-61 C at every start, two rounds within 1%). Results: `window/engines.csv` (one row per engine per comparison, with the per-object and bootstrap columns) and `window/bench.csv`.
 
 ### The number of patches decides, not their size
 
@@ -396,7 +398,7 @@ At 280 (H20) the pad-free window loses: AP@0.5 0.452 with w24 (4 zero rows and c
 
 ### Conclusion: the four fixes at 420 (2026-12-19)
 
-TensorRT FP16, one 5-class engine (person car chair cup dog) per setting, 1000 COCO val2017 images, score 0.5, paired bootstrap over images (`tools/compare.py engines --boot`; logs `window/engines/fix4*.log`). Settings:
+TensorRT FP16, one 5-class engine (person car chair cup dog) per setting, 1000 COCO val2017 images, score 0.5, paired bootstrap over images (`tools/compare.py engines --boot`; comparisons `fix4_*` and `fix4b_*` in `window/engines.csv`, timings `bench_fix4` in `window/bench.csv`). Settings:
 - stock = `fix = false`;
 - box = the two box patches only (window 24 padded, global `interp`);
 - fix = all four (default).
@@ -441,7 +443,7 @@ Speed:
 | A constant width/height bias (`wbias`) instead of the size patch | right at the size it was tuned on (420: -0.4%), +4.7% at 700 and +7.9% at 1008 (section 7) | `research/wbias_run*.log`, `results_pairs/*wbias*` |
 | The width error left after the fixes (-4 to -6% at 420) | -2 to -3% of it is there at 1008 too, for every size of object (the model against COCO's box style); the rest is objects under 1-2 patches (people under 14 px: -23% at 420, -13% at 588, 0% at 1008). It depends on the size in patches, so no constant is grounded: only a larger imgsz helps | none |
 | Patch sizes other than 14 (resampled patch embedding: 10, 12, 20) | accuracy follows the patch count, not the patch size (section 10) | `research/patch_size/*_p10_*`, `_p12_`, `_p20_` results |
-| ViT windows: masked pad keys, sliding 24-windows, global RoPE in steps of 1/3 (`third`) | within noise of the plain padded window (section 10); windows under 20 patches lose accuracy, so the stretched window never goes below 24 | `*_slide*`, `*gthird*` results (the masked and minimum-window runs stay in `window/patch_size/`) |
+| ViT windows: masked pad keys, sliding 24-windows, global RoPE in steps of 1/3 (`third`) | within noise of the plain padded window (section 10); windows under 20 patches lose accuracy, so the stretched window never goes below 24 | `*_slide*`, `*gthird*` results (the masked and minimum-window runs stay in `window/patch_size.csv`) |
 | imgsz that is not a multiple of 14, tiny grids (H = 1-3), grid shapes per stage | probes from 2026-10 whose results were never written down; what ships does not rest on them (`--imgsz` is trimmed down to a multiple of 14, 280 is the measured minimum) | `research/floor_imgsz.py`, `tiny_imgsz.py`, `grid_shapes.py` |
 | One-off engine and eager visualisers on coco128 / bus.jpg | coco128 is gone; `tools/compare.py` and `tools/vis.py` replace them on COCO val2017 | `research/eval_engine_person.py`, `infer_engine_bus.py`, `render_coco.py`, `compare_vis.py`, `prompt_free_levers.py` (its results are in section 6) |
 
