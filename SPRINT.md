@@ -7,19 +7,17 @@
 - ViT window / RoPE study finished and shipped as `fix = true` (`research/NOTES.md` sections 7 and 10); 420 engines re-exported.
 
 ## Decisions for the user
-- Open: whether the default imgsz should move from 420 to a larger size now that 700 no longer pays for padding (700 `auto`: 150 ms, AP@0.5 0.85 vs 0.66 at 420).
 - Decided 2026-12-19: `fix = true` (default) = box patches + stretched 24-window (m = 24) + raw RoPE in all 32 ViT layers, `fix = false` = stock; default imgsz 420, recommended 420+, minimum 280. Raw RoPE in the 4 global layers costs about 0.006-0.008 AP@0.5 on TensorRT at 420/588: accepted.
 - Decided 2026-12-20: modes named after the contract (`baked`, `text`); prompt-free parked as research (not on the contract); DeepStream in its own repo; live class changes only in `text` mode.
+- Decided 2026-12-20: the default imgsz stays 420 (small and good enough), not 672/700. No distillation. COCO val2017 via `tools/compare.py` is the reference check; the golden regeneration and `coco128` are dropped.
 
 ## Next
 - Measure the CPU side of masks in deepstream-ovd (copy to host, parser resample, nvdsosd), which the profile did not cover.
-- Speed, from the profile (ViT 61-78% of TensorRT time, DETR decoder 13-19%, mask head 3-6%): check whether TensorRT drops the box head of decoder layers 1-5 (`_decode` computes all 6, keeps the last) and try computing only the last; CUDA graphs for the decoder's ~485 small kernels; lighter ViT (prune.py, distillation; INT8 needs the user's decision, it breaks the FP16 rule).
-- A second exporter on the contract (YOLOE or Grounding DINO) belongs in its own repo; deepstream-ovd tracks it.
-- `prune.py`: written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
-- `test/golden/person_420.npz` still holds the pre-2026-12-19 engine (24 + interp): regenerate it with `golden.py save` once `test/data/coco128` is back (the check asserts those 8 images too).
-- `text` accuracy with the new defaults: rebuilt, not measured.
+- `text` accuracy with the new defaults (COCO val2017, `tools/compare.py`): rebuilt, not measured.
+- Speed, from the profile (ViT 61-78% of TensorRT time, DETR decoder 13-19%, mask head 3-6%): `_decode` runs `box_head` and `dot_product_scoring` over all 6 decoder layers and keeps the last; compute them on the last layer only (must be bit-identical), then time it. Then CUDA graphs for the decoder's ~485 small kernels.
+- Waiting: `prune.py` (the lighter-ViT lever), written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
 - Idea, not started: evaluate stock vs `fix = true` on SA-Co/Gold (SAM3's own benchmark, more complete labels than COCO); read its license and access terms first.
+- Plan for other repos: a second exporter on the contract (Grounding DINO, Apache-2.0; YOLOE is AGPL-3.0) in its own repo; deepstream-ovd tracks it.
 
-## Stuck
-- `~/.dev/data` was wiped on 2026-11-28. COCO val2017 is back (`coco/val2017.zip`, `coco/instances_val2017.json`), so the AP and recall scripts can run again. Still missing: `test/data/coco128` (golden check, `research/box_fix/collect_box_pairs.py`).
-- `golden.py check` cannot pass until `coco128` is restored (it asserts every golden image is present). Golden files in `test/golden/` are in the repo.
+## Sprint: INT8 (on hold)
+- Waiting for the user: INT8 breaks the FP16 rule. Scope when it starts: which blocks (ViT first, 61-78% of the time), calibration set, accuracy budget against FP16 with `tools/compare.py engines`.
