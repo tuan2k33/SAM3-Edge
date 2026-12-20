@@ -1,9 +1,10 @@
-"""Export configs (configs/*.txt, section [export]): read, override, name the engine folder. No torch import, so the DeepStream side can use it.
+"""Export configs (configs/*.txt, section [export]): read, override, name the engine folder, describe it in manifest.json (contract ovd/1). No torch import, so the DeepStream side can use it.
 
     cfg = config.read("configs/set_classes.txt", ["classes=person,car", "imgsz=588"])
     config.engine_dir(cfg)  ->  weight/sam3_588_set-classes_person_car/
 """
 import configparser
+import json
 import os
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +14,9 @@ DEFAULTS = dict(mode="", imgsz="420", fix="true", checkpoint="facebook/sam3", op
                 min_batch="1", opt_batch="4", max_batch="", classes="", k_max="5", grid_stride="2",
                 min_area="0.003", max_area="1.0", trt_args="", prune="")
 MAX_BATCH = {"set-classes": 16, "open-text": 4, "prompt-free": 1}
+CONTRACT = "ovd/1"
+CTX_LEN = 32
+TEXT_DIM = 256
 
 
 def normalize_class(c):
@@ -66,6 +70,37 @@ def engine_dir(cfg, classes=None):
     else:
         name = f"sam3_{S}_{mode}"
     return os.path.join(ROOT, "weight", name + variant_tag(cfg))
+
+
+def manifest(cfg, classes=None):
+    S, mode = cfg["imgsz"], cfg["mode"]
+    classes = cfg["classes"] if classes is None else classes
+    m = dict(contract=CONTRACT, model="sam3", engine="vision_decoder.engine" if mode == "open-text" else "sam3.engine",
+             input=dict(name="pixel_values", size=S, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5),
+             outputs=dict(detections="detections", masks="masks"), max_batch=cfg["max_batch"])
+    if mode == "set-classes":
+        m["classes"] = dict(mode="baked", labels=list(classes))
+    elif mode == "open-text":
+        m["classes"] = dict(mode="text", k_max=cfg["k_max"], max_len=CTX_LEN, dim=TEXT_DIM,
+                            inputs=dict(features="text_features", mask="text_mask"),
+                            text_encoder=dict(engine="text_encoder.engine", tokenizer=cfg["checkpoint"],
+                                              inputs=dict(ids="input_ids", mask="attention_mask"),
+                                              outputs=dict(features="text_features", mask="text_mask")))
+    else:
+        m["classes"] = dict(mode="none")
+        m["postprocess"] = "host"
+    m["source"] = dict(exporter="SAM3-Edge export.py", mode=mode, checkpoint=cfg["checkpoint"], fix=cfg["fix"],
+                       prune=[f"{a}:{k}" for a, k in cfg["prune"]])
+    return m
+
+
+def write_manifest(cfg, out_dir, classes=None):
+    path = os.path.join(out_dir, "manifest.json")
+    with open(path, "w") as f:
+        json.dump(manifest(cfg, classes), f, indent=2)
+        f.write("\n")
+    print(f"[Manifest] {path}")
+    return path
 
 
 def resolve(path, base):

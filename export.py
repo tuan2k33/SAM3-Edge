@@ -8,6 +8,8 @@ exports stock SAM3 for comparison (_stock folder). A non-empty prune list (atten
 
   mode = set-classes   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
                          -> weight/sam3_{imgsz}_set-classes_{classes}/sam3.{onnx,engine} (+ config_infer.txt, labels.txt for nvinfer)
+
+Every engine folder also gets manifest.json: the engine contract ovd/1 (README) filled in for that engine, read by deepstream-ovd.
   mode = open-text     the prompt is a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
                          (k_max class slots per image; unused slots have an all-False text_mask and score 0)
                          -> weight/sam3_{imgsz}_open-text/{text_encoder,vision_decoder}.{onnx,engine}
@@ -508,6 +510,7 @@ def export_set_classes(args):
     free_memory()
 
     generate_ds_config(args.classes, engine_path, Hm, Wm)
+    config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
         S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
@@ -548,6 +551,7 @@ def export_open_text(args):
     for p in (text_onnx, vision_onnx):
         onnx_to_fp16(p, p)
         free_memory()
+    config.write_manifest(args.cfg, out_dir)
 
     if not args.skip_trt:
         extra = shlex.split(args.trt_args)
@@ -576,6 +580,7 @@ def export_prompt_free(args):
     free_memory()
     onnx_to_fp16(onnx_path, onnx_path)
     free_memory()
+    config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
         run_trtexec(onnx_path, engine_path, {}, shlex.split(args.trt_args))
 
