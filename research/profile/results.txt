@@ -1,0 +1,129 @@
+## Eager FP16 1008 b1 1 class(es)
+
+End-to-end 617.6 ms (sum of blocks 635.8 ms), peak 219 MB on top of 928 MB of weights, 6034 GFLOP; text encoder 22.3 ms, 8 MB, 675 MB of weights, 19.4 GFLOP. GPU 76.2 C at the end.
+
+| block | ms | % | peak MB | GFLOP | per layer ms |
+|---|---|---|---|---|---|
+| patch_embed+pos | 3.21 | 0.5 | 30 | 6.2 |  |
+| vit_window | 440.24 | 69.2 | 142 | 4375.8 | 15.72 x 28 |
+| vit_global | 85.51 | 13.4 | 145 | 1016.5 | 21.38 x 4 |
+| fpn_neck | 16.12 | 2.5 | 82 | 214.9 |  |
+| detr_encoder | 23.67 | 3.7 | 56 | 255.9 |  |
+| detr_decoder | 43.76 | 6.9 | 49 | 20.9 |  |
+| mask:prompt_cross_attn | 2.49 | 0.4 | 11 | 1.5 |  |
+| mask:pixel_decoder | 18.31 | 2.9 | 163 | 122.3 |  |
+| mask:instance_projection | 1.34 | 0.2 | 40 | 10.9 |  |
+| mask:mask_embedder+einsum | 1.06 | 0.2 | 64 | 8.6 |  |
+| mask:resize_36 | 0.11 | 0.0 | 0 | 0.0 |  |
+
+## Eager FP16 420 b1 1 class(es)
+
+End-to-end 184.0 ms (sum of blocks 181.1 ms), peak 41 MB on top of 928 MB of weights, 999 GFLOP; text encoder 21.1 ms, 8 MB, 675 MB of weights, 19.4 GFLOP. GPU 75.1 C at the end.
+
+| block | ms | % | peak MB | GFLOP | per layer ms |
+|---|---|---|---|---|---|
+| patch_embed+pos | 0.87 | 0.5 | 6 | 1.1 |  |
+| vit_window | 94.07 | 52.0 | 27 | 793.1 | 3.36 x 28 |
+| vit_global | 12.10 | 6.7 | 27 | 113.3 | 3.03 x 4 |
+| fpn_neck | 2.94 | 1.6 | 16 | 37.3 |  |
+| detr_encoder | 12.49 | 6.9 | 11 | 20.8 |  |
+| detr_decoder | 54.08 | 29.9 | 15 | 8.4 |  |
+| mask:prompt_cross_attn | 1.38 | 0.8 | 3 | 0.3 |  |
+| mask:pixel_decoder | 2.60 | 1.4 | 30 | 21.2 |  |
+| mask:instance_projection | 0.22 | 0.1 | 7 | 1.9 |  |
+| mask:mask_embedder+einsum | 0.22 | 0.1 | 14 | 1.6 |  |
+| mask:resize_36 | 0.08 | 0.0 | 0 | 0.0 |  |
+
+## Eager FP16 420 b1 4 class(es)
+
+End-to-end 197.5 ms (sum of blocks 179.8 ms), peak 86 MB on top of 928 MB of weights, 1161 GFLOP; text encoder 21.4 ms, 8 MB, 675 MB of weights, 77.8 GFLOP. GPU 79.2 C at the end.
+
+| block | ms | % | peak MB | GFLOP | per layer ms |
+|---|---|---|---|---|---|
+| patch_embed+pos | 0.51 | 0.3 | 6 | 1.1 |  |
+| vit_window | 86.70 | 48.2 | 27 | 793.1 | 3.10 x 28 |
+| vit_global | 11.81 | 6.6 | 26 | 113.3 | 2.95 x 4 |
+| fpn_neck | 3.58 | 2.0 | 16 | 37.3 |  |
+| detr_encoder | 14.71 | 8.2 | 39 | 83.1 |  |
+| detr_decoder | 49.31 | 27.4 | 46 | 33.4 |  |
+| mask:prompt_cross_attn | 1.68 | 0.9 | 8 | 1.1 |  |
+| mask:pixel_decoder | 9.55 | 5.3 | 58 | 84.9 |  |
+| mask:instance_projection | 0.80 | 0.4 | 28 | 7.5 |  |
+| mask:mask_embedder+einsum | 0.84 | 0.5 | 44 | 6.2 |  |
+| mask:resize_36 | 0.31 | 0.2 | 2 | 0.0 |  |
+
+## Eager FP16 420 b4 1 class(es)
+
+End-to-end 525.3 ms (sum of blocks 495.2 ms), peak 115 MB on top of 928 MB of weights, 3996 GFLOP; text encoder 23.4 ms, 9 MB, 675 MB of weights, 19.4 GFLOP. GPU 83.9 C at the end.
+
+| block | ms | % | peak MB | GFLOP | per layer ms |
+|---|---|---|---|---|---|
+| patch_embed+pos | 1.21 | 0.2 | 21 | 4.3 |  |
+| vit_window | 353.71 | 71.4 | 99 | 3172.5 | 12.63 x 28 |
+| vit_global | 48.77 | 9.8 | 99 | 453.2 | 12.19 x 4 |
+| fpn_neck | 13.56 | 2.7 | 58 | 149.2 |  |
+| detr_encoder | 15.22 | 3.1 | 40 | 83.1 |  |
+| detr_decoder | 48.42 | 9.8 | 47 | 33.4 |  |
+| mask:prompt_cross_attn | 2.37 | 0.5 | 13 | 1.1 |  |
+| mask:pixel_decoder | 9.97 | 2.0 | 58 | 84.9 |  |
+| mask:instance_projection | 0.79 | 0.2 | 28 | 7.5 |  |
+| mask:mask_embedder+einsum | 0.88 | 0.2 | 44 | 6.2 |  |
+| mask:resize_36 | 0.31 | 0.1 | 2 | 0.0 |  |
+
+## TensorRT 420_k1_b1 (420, batch 1)
+
+GPU compute median 61.0 ms, execution context memory 813 MiB; profiled sum 77.1 ms, of it 33.5 ms attributed by order, 0.00 ms fused across blocks, 0.89 ms unattributed.
+
+| block | ms (scaled) | % |
+|---|---|---|
+| patch_embed+pos | 0.13 | 0.2 |
+| vit_window | 37.12 | 60.8 |
+| vit_global | 5.37 | 8.8 |
+| fpn_neck | 1.21 | 2.0 |
+| detr_encoder | 3.14 | 5.1 |
+| detr_decoder | 11.65 | 19.1 |
+| mask:prompt_cross_attn | 0.45 | 0.7 |
+| mask:pixel_decoder | 0.85 | 1.4 |
+| mask:instance_projection | 0.08 | 0.1 |
+| mask:mask_embedder+einsum | 0.29 | 0.5 |
+| mask:resize_36 | 0.02 | 0.0 |
+| unattributed | 0.70 | 1.1 |
+
+## TensorRT 420_k1_b4 (420, batch 4)
+
+GPU compute median 213.9 ms, execution context memory 813 MiB; profiled sum 239.3 ms, of it 105.8 ms attributed by order, 0.00 ms fused across blocks, 2.53 ms unattributed.
+
+| block | ms (scaled) | % |
+|---|---|---|
+| patch_embed+pos | 0.45 | 0.2 |
+| vit_window | 144.94 | 67.8 |
+| vit_global | 20.84 | 9.7 |
+| fpn_neck | 4.76 | 2.2 |
+| detr_encoder | 6.85 | 3.2 |
+| detr_decoder | 28.08 | 13.1 |
+| mask:prompt_cross_attn | 0.62 | 0.3 |
+| mask:pixel_decoder | 3.68 | 1.7 |
+| mask:instance_projection | 0.31 | 0.1 |
+| mask:mask_embedder+einsum | 1.02 | 0.5 |
+| mask:resize_36 | 0.09 | 0.0 |
+| unattributed | 2.26 | 1.1 |
+
+## TensorRT 420_k4_b1 (420, batch 1)
+
+GPU compute median 79.3 ms, execution context memory 490 MiB; profiled sum 92.1 ms, of it 41.4 ms attributed by order, 0.00 ms fused across blocks, 3.60 ms unattributed.
+
+| block | ms (scaled) | % |
+|---|---|---|
+| patch_embed+pos | 0.14 | 0.2 |
+| vit_window | 42.67 | 53.8 |
+| vit_global | 5.99 | 7.5 |
+| fpn_neck | 1.32 | 1.7 |
+| detr_encoder | 6.96 | 8.8 |
+| detr_decoder | 14.09 | 17.8 |
+| mask:prompt_cross_attn | 0.48 | 0.6 |
+| mask:pixel_decoder | 3.24 | 4.1 |
+| mask:instance_projection | 0.31 | 0.4 |
+| mask:mask_embedder+einsum | 0.92 | 1.2 |
+| mask:resize_36 | 0.08 | 0.1 |
+| unattributed | 3.10 | 3.9 |
+

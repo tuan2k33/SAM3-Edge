@@ -1,0 +1,356 @@
+[
+ {
+  "imgsz": 1008,
+  "batch": 1,
+  "classes": 1,
+  "blocks": [
+   {
+    "ms": 3.2092161178588867,
+    "peak_mb": 30.4150390625,
+    "gflops": 6.242697216,
+    "block": "patch_embed+pos",
+    "group": "vit_embed",
+    "weights_mb": 1.15234375
+   },
+   {
+    "ms": 15.967231750488281,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_00",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.560704231262207,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_01",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.336447715759277,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_02",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.577088356018066,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_03",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.437824249267578,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_04",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.374336242675781,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_05",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.527935981750488,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_06",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 21.08723258972168,
+    "peak_mb": 144.75,
+    "gflops": 254.124490752,
+    "block": "vit_layer_07",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.632384300231934,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_08",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.28934383392334,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_09",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.22323226928711,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_10",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.350208282470703,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_11",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.321087837219238,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_12",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.438847541809082,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_13",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.674367904663086,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_14",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 21.553152084350586,
+    "peak_mb": 144.75,
+    "gflops": 254.124490752,
+    "block": "vit_layer_15",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.728639602661133,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_16",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.01126480102539,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_17",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.021503448486328,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_18",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.644672393798828,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_19",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.558655738830566,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_20",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.944704055786133,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_21",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.769599914550781,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_22",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 21.715967178344727,
+    "peak_mb": 144.75,
+    "gflops": 254.124490752,
+    "block": "vit_layer_23",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.761407852172852,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_24",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.112640380859375,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_25",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.143360137939453,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_26",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.090112686157227,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_27",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.828991889953613,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_28",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.493120193481445,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_29",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 15.417344093322754,
+    "peak_mb": 142.03125,
+    "gflops": 156.27976704,
+    "block": "vit_layer_30",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 21.155839920043945,
+    "peak_mb": 144.75,
+    "gflops": 254.124490752,
+    "block": "vit_layer_31",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 16.117759704589844,
+    "peak_mb": 82.5,
+    "gflops": 214.88467968,
+    "block": "fpn_neck",
+    "group": "fpn_neck",
+    "weights_mb": 14.88134765625
+   },
+   {
+    "ms": 23.66873550415039,
+    "peak_mb": 55.84619140625,
+    "gflops": 255.87351552,
+    "block": "detr_encoder",
+    "group": "detr_encoder",
+    "weights_mb": 18.0673828125
+   },
+   {
+    "ms": 43.76166534423828,
+    "peak_mb": 49.45654296875,
+    "gflops": 20.904870912,
+    "block": "detr_decoder+heads",
+    "group": "detr_decoder",
+    "weights_mb": 24.33408546447754
+   },
+   {
+    "ms": 2.4944639205932617,
+    "peak_mb": 11.314453125,
+    "gflops": 1.537212416,
+    "block": "mask:prompt_cross_attn",
+    "group": "mask_head",
+    "weights_mb": 0.5029296875
+   },
+   {
+    "ms": 18.309120178222656,
+    "peak_mb": 163.12548828125,
+    "gflops": 122.30590464,
+    "block": "mask:pixel_decoder",
+    "group": "mask_head",
+    "weights_mb": 3.37939453125
+   },
+   {
+    "ms": 1.3373440504074097,
+    "peak_mb": 40.5,
+    "gflops": 10.871635968,
+    "block": "mask:instance_projection",
+    "group": "mask_head",
+    "weights_mb": 0.12548828125
+   },
+   {
+    "ms": 1.0577919483184814,
+    "peak_mb": 64.0,
+    "gflops": 8.5721088,
+    "block": "mask:mask_embedder+einsum",
+    "group": "mask_head",
+    "weights_mb": 0.37646484375
+   },
+   {
+    "ms": 0.11264000087976456,
+    "peak_mb": 0.49462890625,
+    "gflops": 0.0,
+    "block": "mask:resize_36",
+    "group": "mask_head",
+    "weights_mb": 0.0
+   }
+  ],
+  "end_to_end": {
+   "ms": 617.5989990234375,
+   "peak_mb": 219.412109375,
+   "gflops": 6033.52406528
+  },
+  "text_encoder": {
+   "ms": 22.319103240966797,
+   "peak_mb": 8.1904296875,
+   "gflops": 19.44584192,
+   "weights_mb": 674.67626953125
+  },
+  "global_layers": [
+   7,
+   15,
+   23,
+   31
+  ],
+  "weights_mb": 928.2144584655762,
+  "gpu_temp_end": 76.2
+ }
+]

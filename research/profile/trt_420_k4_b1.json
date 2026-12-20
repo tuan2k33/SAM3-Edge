@@ -1,0 +1,8056 @@
+{
+ "engine": "output/profile/full420_k4/sam3.engine",
+ "imgsz": 420,
+ "batch": 1,
+ "gpu_compute_median_ms": 79.2983,
+ "context_mem_mb": 490.472,
+ "profiled_sum_ms": 92.097836,
+ "by_order_ms": 41.38150400000007,
+ "blocks": {
+  "vit_embed": 0.163104,
+  "fpn_neck": 1.536928,
+  "vit_layer_00": 1.783968,
+  "vit_layer_01": 2.09408,
+  "vit_layer_02": 1.6394240000000002,
+  "vit_layer_03": 1.6414720000000003,
+  "vit_layer_04": 1.6424960000000002,
+  "vit_layer_05": 1.6373760000000002,
+  "vit_layer_06": 1.589248,
+  "vit_layer_07": 1.676512,
+  "vit_layer_08": 1.6363519999999998,
+  "vit_layer_09": 1.805472,
+  "vit_layer_10": 1.64352,
+  "vit_layer_11": 2.418688,
+  "vit_layer_12": 1.650848,
+  "vit_layer_13": 1.703008,
+  "vit_layer_14": 1.968128,
+  "vit_layer_15": 1.654784,
+  "vit_layer_16": 1.7039360000000001,
+  "vit_layer_17": 2.205888,
+  "vit_layer_18": 1.7111039999999997,
+  "vit_layer_19": 1.6537600000000003,
+  "vit_layer_20": 1.655904,
+  "vit_layer_21": 1.653856,
+  "vit_layer_22": 1.6005120000000002,
+  "vit_layer_23": 1.964032,
+  "vit_layer_24": 1.742912,
+  "vit_layer_25": 1.6885759999999999,
+  "vit_layer_26": 1.676288,
+  "vit_layer_27": 1.6670719999999999,
+  "vit_layer_28": 2.465824,
+  "vit_layer_29": 1.6692480000000003,
+  "vit_layer_30": 1.611776,
+  "vit_layer_31": 1.655808,
+  "detr_encoder": 8.086784000000002,
+  "mask:prompt_cross_attn": 0.556448,
+  "mask:pixel_decoder": 3.76064,
+  "mask:instance_projection": 0.363008,
+  "mask:mask_embedder+einsum": 1.063792,
+  "detr_decoder": 16.360671999999997,
+  "mask:resize_36": 0.098304
+ },
+ "groups": {
+  "vit_embed": 0.163104,
+  "fpn_neck": 1.536928,
+  "vit_window": 49.560735999999984,
+  "vit_global": 6.951136,
+  "detr_encoder": 8.086784000000002,
+  "mask_head": 5.842192,
+  "detr_decoder": 16.360671999999997
+ },
+ "fused": {},
+ "unattributed": {
+  "node_of_pixel_values_fp16": 0.036864,
+  "Reformatting CopyNode for Input Tensor 0 to {ForeignNode[core.first_token + ONNXTRT_Broadcast_9455.../core/Transpose + /": 0.007168,
+  "/core/Unsqueeze_22": 0.0,
+  "Reformatting CopyNode for Input Tensor 0 to /core/Expand_4": 0.0256,
+  "/core/Expand_4": 0.093184,
+  "/core/Reshape_11": 0.0,
+  "__mye47_0_myl23_0": 0.002048,
+  "__myl_CastCastAddCast_myl23_1": 0.125952,
+  "__mye530_0_myl27_0": 0.002048,
+  "__myl_Move_myl27_1": 0.00512,
+  "__myl_Move_myl27_2": 0.004096,
+  "__myl_ReshCastSubMulAddSqrtDivCastMulAddReshMulAddReluMeanMean_myl27_3": 1.19398,
+  "__mye60_0_myl31_0": 0.009216,
+  "__myl_CastDivErfAddMulMulCast_myl31_1": 0.052224,
+  "Reformatting CopyNode for Input Tensor 0 to /core/Unsqueeze_18": 0.086016,
+  "/core/Unsqueeze_18": 0.0,
+  "/core/Expand_3": 0.3584,
+  "Reformatting CopyNode for Input Tensor 0 to /core/Reshape_9": 0.328704,
+  "/core/Reshape_9": 0.0,
+  "__mye47_0_myl44_0": 0.001024,
+  "__myl_CastCastAddCast_myl44_1": 0.489472,
+  "__mye530_0_myl48_0": 0.001024,
+  "__myl_Move_myl48_1": 0.003072,
+  "__myl_Move_myl48_2": 0.003072,
+  "__myl_ReshCastSubMulAddSqrtDivCastMulAddReshMulAddReluMeanMean_myl48_3": 0.744448,
+  "/core/Reshape_15 + /core/Reshape_16": 0.023552
+ },
+ "layers": [
+  {
+   "name": "node_of_pixel_values_fp16",
+   "ms": 0.036864,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/patch_embed/Cast",
+   "ms": 0,
+   "blocks": [
+    "vit_embed"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/vision_enc/patch_embed/projection/Conv",
+   "ms": 0.022448,
+   "blocks": [
+    "vit_embed"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/patch_embed/projection/Conv",
+   "ms": 0.140656,
+   "blocks": [
+    "vit_embed"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to {ForeignNode[core.vision_enc.layer_norm.weight + ONNXTRT_Broadcast_61.../core/vision_enc/neck/fpn_layers.2/Cast]}",
+   "ms": 0.022544,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye211603_0_myl5_0",
+   "ms": 0.001024,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTran_myl5_1",
+   "ms": 0.0256,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddReshCastMeanSubMulMeanAddSqrtDivMulCastMulAddCastMeanSubMulMean_myl5_2",
+   "ms": 0.055456,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_3",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.0/attention/v_proj/MatMul+/core/vision_enc/layers.0/attention/k_proj/MatMul+/core/vision_enc/layers.0/attention/q_proj/MatMul_myl5_4",
+   "ms": 0.223232,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_5",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_6",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_7",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_8",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_9",
+   "ms": 0.109568,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_10",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.0/attention/o_proj/MatMul_myl5_11",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_12",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.0/mlp/fc1/MatMul_myl5_13",
+   "ms": 0.319488,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_14",
+   "ms": 0.093184,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.0/mlp/fc2/MatMul_myl5_15",
+   "ms": 0.333824,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_16",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_17",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_00"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.1/attention/v_proj/MatMul+/core/vision_enc/layers.1/attention/k_proj/MatMul+/core/vision_enc/layers.1/attention/q_proj/MatMul_myl5_18",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_19",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_20",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_21",
+   "ms": 0.443392,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_22",
+   "ms": 0.033792,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_23",
+   "ms": 0.115712,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_24",
+   "ms": 0.161792,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.1/attention/o_proj/MatMul_myl5_25",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_26",
+   "ms": 0.0512,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.1/mlp/fc1/MatMul_myl5_27",
+   "ms": 0.321536,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_28",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.1/mlp/fc2/MatMul_myl5_29",
+   "ms": 0.335872,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_30",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_31",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_01"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.2/attention/v_proj/MatMul+/core/vision_enc/layers.2/attention/k_proj/MatMul+/core/vision_enc/layers.2/attention/q_proj/MatMul_myl5_32",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_33",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_34",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_35",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_36",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_37",
+   "ms": 0.108544,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_38",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.2/attention/o_proj/MatMul_myl5_39",
+   "ms": 0.082944,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_40",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.2/mlp/fc1/MatMul_myl5_41",
+   "ms": 0.318464,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_42",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.2/mlp/fc2/MatMul_myl5_43",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_44",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_45",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_02"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.3/attention/v_proj/MatMul+/core/vision_enc/layers.3/attention/k_proj/MatMul+/core/vision_enc/layers.3/attention/q_proj/MatMul_myl5_46",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_47",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_48",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_49",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_50",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_51",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_52",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.3/attention/o_proj/MatMul_myl5_53",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_54",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.3/mlp/fc1/MatMul_myl5_55",
+   "ms": 0.318464,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_56",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.3/mlp/fc2/MatMul_myl5_57",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_58",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_59",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_03"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.4/attention/v_proj/MatMul+/core/vision_enc/layers.4/attention/k_proj/MatMul+/core/vision_enc/layers.4/attention/q_proj/MatMul_myl5_60",
+   "ms": 0.198656,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_61",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_62",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_63",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_64",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_65",
+   "ms": 0.108544,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_66",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.4/attention/o_proj/MatMul_myl5_67",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_68",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.4/mlp/fc1/MatMul_myl5_69",
+   "ms": 0.320512,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_70",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.4/mlp/fc2/MatMul_myl5_71",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_72",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_73",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_04"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.5/attention/v_proj/MatMul+/core/vision_enc/layers.5/attention/k_proj/MatMul+/core/vision_enc/layers.5/attention/q_proj/MatMul_myl5_74",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_75",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_76",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_77",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_78",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_79",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_80",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.5/attention/o_proj/MatMul_myl5_81",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_82",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.5/mlp/fc1/MatMul_myl5_83",
+   "ms": 0.316416,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_84",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.5/mlp/fc2/MatMul_myl5_85",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_86",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_87",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_05"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.6/attention/v_proj/MatMul+/core/vision_enc/layers.6/attention/k_proj/MatMul+/core/vision_enc/layers.6/attention/q_proj/MatMul_myl5_88",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_89",
+   "ms": 0.11264,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_90",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_91",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_92",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_93",
+   "ms": 0.108544,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_94",
+   "ms": 0.150528,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.6/attention/o_proj/MatMul_myl5_95",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_96",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.6/mlp/fc1/MatMul_myl5_97",
+   "ms": 0.318464,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_98",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.6/mlp/fc2/MatMul_myl5_99",
+   "ms": 0.333824,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_100",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_06"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.7/attention/v_proj/MatMul+/core/vision_enc/layers.7/attention/k_proj/MatMul+/core/vision_enc/layers.7/attention/q_proj/MatMul_myl5_101",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_102",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_103",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_104",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_105",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_106",
+   "ms": 0.10768,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_107",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.7/attention/o_proj/MatMul_myl5_108",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_109",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.7/mlp/fc1/MatMul_myl5_110",
+   "ms": 0.31744,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_111",
+   "ms": 0.094272,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.7/mlp/fc2/MatMul_myl5_112",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_113",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_114",
+   "ms": 0.067584,
+   "blocks": [
+    "vit_layer_07"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.8/attention/v_proj/MatMul+/core/vision_enc/layers.8/attention/k_proj/MatMul+/core/vision_enc/layers.8/attention/q_proj/MatMul_myl5_115",
+   "ms": 0.198656,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_116",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_117",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_118",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_119",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_120",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_121",
+   "ms": 0.146432,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.8/attention/o_proj/MatMul_myl5_122",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_123",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.8/mlp/fc1/MatMul_myl5_124",
+   "ms": 0.31744,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_125",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.8/mlp/fc2/MatMul_myl5_126",
+   "ms": 0.333824,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_127",
+   "ms": 0.059392,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_128",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_08"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.9/attention/v_proj/MatMul+/core/vision_enc/layers.9/attention/k_proj/MatMul+/core/vision_enc/layers.9/attention/q_proj/MatMul_myl5_129",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_130",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_131",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_132",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_133",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_134",
+   "ms": 0.13312,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_135",
+   "ms": 0.147456,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.9/attention/o_proj/MatMul_myl5_136",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_137",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.9/mlp/fc1/MatMul_myl5_138",
+   "ms": 0.318624,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_139",
+   "ms": 0.096256,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.9/mlp/fc2/MatMul_myl5_140",
+   "ms": 0.472064,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_141",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_142",
+   "ms": 0.036864,
+   "blocks": [
+    "vit_layer_09"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.10/attention/v_proj/MatMul+/core/vision_enc/layers.10/attention/k_proj/MatMul+/core/vision_enc/layers.10/attention/q_proj/MatMul_myl5_143",
+   "ms": 0.19968,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_144",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_145",
+   "ms": 0.036864,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_146",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_147",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_148",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_149",
+   "ms": 0.150528,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.10/attention/o_proj/MatMul_myl5_150",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_151",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.10/mlp/fc1/MatMul_myl5_152",
+   "ms": 0.31744,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_153",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.10/mlp/fc2/MatMul_myl5_154",
+   "ms": 0.335872,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_155",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_156",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_10"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.11/attention/v_proj/MatMul+/core/vision_enc/layers.11/attention/k_proj/MatMul+/core/vision_enc/layers.11/attention/q_proj/MatMul_myl5_157",
+   "ms": 0.200704,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_158",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_159",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_160",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_161",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_162",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_163",
+   "ms": 0.150528,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.11/attention/o_proj/MatMul_myl5_164",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_165",
+   "ms": 0.550912,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.11/mlp/fc1/MatMul_myl5_166",
+   "ms": 0.540672,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_167",
+   "ms": 0.105472,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.11/mlp/fc2/MatMul_myl5_168",
+   "ms": 0.34816,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_169",
+   "ms": 0.072704,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_170",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_11"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.12/attention/v_proj/MatMul+/core/vision_enc/layers.12/attention/k_proj/MatMul+/core/vision_enc/layers.12/attention/q_proj/MatMul_myl5_171",
+   "ms": 0.2048,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_172",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_173",
+   "ms": 0.036864,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_174",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_175",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_176",
+   "ms": 0.10752,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_177",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.12/attention/o_proj/MatMul_myl5_178",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_179",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.12/mlp/fc1/MatMul_myl5_180",
+   "ms": 0.318464,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_181",
+   "ms": 0.095392,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.12/mlp/fc2/MatMul_myl5_182",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_183",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_184",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_12"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.13/attention/v_proj/MatMul+/core/vision_enc/layers.13/attention/k_proj/MatMul+/core/vision_enc/layers.13/attention/q_proj/MatMul_myl5_185",
+   "ms": 0.202752,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_186",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_187",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_188",
+   "ms": 0.043104,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_189",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_190",
+   "ms": 0.16384,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_191",
+   "ms": 0.147456,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.13/attention/o_proj/MatMul_myl5_192",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_193",
+   "ms": 0.04096,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.13/mlp/fc1/MatMul_myl5_194",
+   "ms": 0.320512,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_195",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.13/mlp/fc2/MatMul_myl5_196",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_197",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_198",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_13"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.14/attention/v_proj/MatMul+/core/vision_enc/layers.14/attention/k_proj/MatMul+/core/vision_enc/layers.14/attention/q_proj/MatMul_myl5_199",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_200",
+   "ms": 0.11264,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_201",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_202",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_203",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_204",
+   "ms": 0.108544,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_205",
+   "ms": 0.146432,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.14/attention/o_proj/MatMul_myl5_206",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_207",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.14/mlp/fc1/MatMul_myl5_208",
+   "ms": 0.693248,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_209",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.14/mlp/fc2/MatMul_myl5_210",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_211",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_14"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.15/attention/v_proj/MatMul+/core/vision_enc/layers.15/attention/k_proj/MatMul+/core/vision_enc/layers.15/attention/q_proj/MatMul_myl5_212",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_213",
+   "ms": 0.11264,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_214",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_215",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_216",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_217",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_218",
+   "ms": 0.147456,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.15/attention/o_proj/MatMul_myl5_219",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_220",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.15/mlp/fc1/MatMul_myl5_221",
+   "ms": 0.32256,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_222",
+   "ms": 0.096256,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.15/mlp/fc2/MatMul_myl5_223",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_224",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_225",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_15"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.16/attention/v_proj/MatMul+/core/vision_enc/layers.16/attention/k_proj/MatMul+/core/vision_enc/layers.16/attention/q_proj/MatMul_myl5_226",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_227",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_228",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_229",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_230",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_231",
+   "ms": 0.162816,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_232",
+   "ms": 0.146432,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.16/attention/o_proj/MatMul_myl5_233",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_234",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.16/mlp/fc1/MatMul_myl5_235",
+   "ms": 0.321536,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_236",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.16/mlp/fc2/MatMul_myl5_237",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_238",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_239",
+   "ms": 0.033792,
+   "blocks": [
+    "vit_layer_16"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.17/attention/v_proj/MatMul+/core/vision_enc/layers.17/attention/k_proj/MatMul+/core/vision_enc/layers.17/attention/q_proj/MatMul_myl5_240",
+   "ms": 0.200704,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_241",
+   "ms": 0.11264,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_242",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_243",
+   "ms": 0.044128,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_244",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_245",
+   "ms": 0.144384,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_246",
+   "ms": 0.147552,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.17/attention/o_proj/MatMul_myl5_247",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_248",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.17/mlp/fc1/MatMul_myl5_249",
+   "ms": 0.323584,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_250",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.17/mlp/fc2/MatMul_myl5_251",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_252",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_253",
+   "ms": 0.553984,
+   "blocks": [
+    "vit_layer_17"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.18/attention/v_proj/MatMul+/core/vision_enc/layers.18/attention/k_proj/MatMul+/core/vision_enc/layers.18/attention/q_proj/MatMul_myl5_254",
+   "ms": 0.212992,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_255",
+   "ms": 0.121856,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_256",
+   "ms": 0.045056,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_257",
+   "ms": 0.055296,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_258",
+   "ms": 0.031744,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_259",
+   "ms": 0.11776,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_260",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.18/attention/o_proj/MatMul_myl5_261",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_262",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.18/mlp/fc1/MatMul_myl5_263",
+   "ms": 0.319488,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_264",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.18/mlp/fc2/MatMul_myl5_265",
+   "ms": 0.338944,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_266",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_267",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_18"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.19/attention/v_proj/MatMul+/core/vision_enc/layers.19/attention/k_proj/MatMul+/core/vision_enc/layers.19/attention/q_proj/MatMul_myl5_268",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_269",
+   "ms": 0.11264,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_270",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_271",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_272",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_273",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_274",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.19/attention/o_proj/MatMul_myl5_275",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_276",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.19/mlp/fc1/MatMul_myl5_277",
+   "ms": 0.32256,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_278",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.19/mlp/fc2/MatMul_myl5_279",
+   "ms": 0.33792,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_280",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_281",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_19"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.20/attention/v_proj/MatMul+/core/vision_enc/layers.20/attention/k_proj/MatMul+/core/vision_enc/layers.20/attention/q_proj/MatMul_myl5_282",
+   "ms": 0.202752,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_283",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_284",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_285",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_286",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_287",
+   "ms": 0.109568,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_288",
+   "ms": 0.147456,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.20/attention/o_proj/MatMul_myl5_289",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_290",
+   "ms": 0.043104,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.20/mlp/fc1/MatMul_myl5_291",
+   "ms": 0.321536,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_292",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.20/mlp/fc2/MatMul_myl5_293",
+   "ms": 0.338944,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_294",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_295",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_20"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.21/attention/v_proj/MatMul+/core/vision_enc/layers.21/attention/k_proj/MatMul+/core/vision_enc/layers.21/attention/q_proj/MatMul_myl5_296",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_297",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_298",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_299",
+   "ms": 0.045056,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_300",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_301",
+   "ms": 0.109568,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_302",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.21/attention/o_proj/MatMul_myl5_303",
+   "ms": 0.083968,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_304",
+   "ms": 0.04208,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.21/mlp/fc1/MatMul_myl5_305",
+   "ms": 0.32256,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_306",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.21/mlp/fc2/MatMul_myl5_307",
+   "ms": 0.336896,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_308",
+   "ms": 0.059392,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_309",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_21"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.22/attention/v_proj/MatMul+/core/vision_enc/layers.22/attention/k_proj/MatMul+/core/vision_enc/layers.22/attention/q_proj/MatMul_myl5_310",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_311",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_312",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_313",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_314",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_315",
+   "ms": 0.109568,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_316",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.22/attention/o_proj/MatMul_myl5_317",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_318",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.22/mlp/fc1/MatMul_myl5_319",
+   "ms": 0.321536,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_320",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.22/mlp/fc2/MatMul_myl5_321",
+   "ms": 0.338944,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_322",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_22"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.23/attention/v_proj/MatMul+/core/vision_enc/layers.23/attention/k_proj/MatMul+/core/vision_enc/layers.23/attention/q_proj/MatMul_myl5_323",
+   "ms": 0.201728,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_324",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_325",
+   "ms": 0.344064,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_326",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_327",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_328",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_329",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.23/attention/o_proj/MatMul_myl5_330",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_331",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.23/mlp/fc1/MatMul_myl5_332",
+   "ms": 0.320512,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_333",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.23/mlp/fc2/MatMul_myl5_334",
+   "ms": 0.338944,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_335",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_336",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_23"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.24/attention/v_proj/MatMul+/core/vision_enc/layers.24/attention/k_proj/MatMul+/core/vision_enc/layers.24/attention/q_proj/MatMul_myl5_337",
+   "ms": 0.2048,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_338",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_339",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_340",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_341",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_342",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_343",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.24/attention/o_proj/MatMul_myl5_344",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_345",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.24/mlp/fc1/MatMul_myl5_346",
+   "ms": 0.32768,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_347",
+   "ms": 0.105472,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.24/mlp/fc2/MatMul_myl5_348",
+   "ms": 0.342016,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_349",
+   "ms": 0.06048,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_350",
+   "ms": 0.096256,
+   "blocks": [
+    "vit_layer_24"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.25/attention/v_proj/MatMul+/core/vision_enc/layers.25/attention/k_proj/MatMul+/core/vision_enc/layers.25/attention/q_proj/MatMul_myl5_351",
+   "ms": 0.203776,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_352",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_353",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_354",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_355",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_356",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_357",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.25/attention/o_proj/MatMul_myl5_358",
+   "ms": 0.08704,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_359",
+   "ms": 0.048128,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.25/mlp/fc1/MatMul_myl5_360",
+   "ms": 0.32768,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_361",
+   "ms": 0.1024,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.25/mlp/fc2/MatMul_myl5_362",
+   "ms": 0.34304,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_363",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_364",
+   "ms": 0.037888,
+   "blocks": [
+    "vit_layer_25"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.26/attention/v_proj/MatMul+/core/vision_enc/layers.26/attention/k_proj/MatMul+/core/vision_enc/layers.26/attention/q_proj/MatMul_myl5_365",
+   "ms": 0.205824,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_366",
+   "ms": 0.114688,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_367",
+   "ms": 0.038912,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_368",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_369",
+   "ms": 0.026624,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_370",
+   "ms": 0.110592,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_371",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.26/attention/o_proj/MatMul_myl5_372",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_373",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.26/mlp/fc1/MatMul_myl5_374",
+   "ms": 0.324608,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_375",
+   "ms": 0.094208,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.26/mlp/fc2/MatMul_myl5_376",
+   "ms": 0.342016,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_377",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_378",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_26"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.27/attention/v_proj/MatMul+/core/vision_enc/layers.27/attention/k_proj/MatMul+/core/vision_enc/layers.27/attention/q_proj/MatMul_myl5_379",
+   "ms": 0.203776,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_380",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_381",
+   "ms": 0.036864,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_382",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_383",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_384",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_385",
+   "ms": 0.149504,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.27/attention/o_proj/MatMul_myl5_386",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_387",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.27/mlp/fc1/MatMul_myl5_388",
+   "ms": 0.323584,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_389",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.27/mlp/fc2/MatMul_myl5_390",
+   "ms": 0.342016,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_391",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_392",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_27"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.28/attention/v_proj/MatMul+/core/vision_enc/layers.28/attention/k_proj/MatMul+/core/vision_enc/layers.28/attention/q_proj/MatMul_myl5_393",
+   "ms": 0.2048,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_394",
+   "ms": 0.611328,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_395",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_396",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_397",
+   "ms": 0.024576,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_398",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_399",
+   "ms": 0.416768,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.28/attention/o_proj/MatMul_myl5_400",
+   "ms": 0.09216,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_401",
+   "ms": 0.0512,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.28/mlp/fc1/MatMul_myl5_402",
+   "ms": 0.334848,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_403",
+   "ms": 0.100352,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.28/mlp/fc2/MatMul_myl5_404",
+   "ms": 0.342048,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_405",
+   "ms": 0.06144,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_406",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_28"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.29/attention/v_proj/MatMul+/core/vision_enc/layers.29/attention/k_proj/MatMul+/core/vision_enc/layers.29/attention/q_proj/MatMul_myl5_407",
+   "ms": 0.203776,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_408",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_409",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_410",
+   "ms": 0.045056,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_411",
+   "ms": 0.023648,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_412",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_413",
+   "ms": 0.150528,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.29/attention/o_proj/MatMul_myl5_414",
+   "ms": 0.08704,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_415",
+   "ms": 0.041984,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.29/mlp/fc1/MatMul_myl5_416",
+   "ms": 0.324608,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_417",
+   "ms": 0.09424,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.29/mlp/fc2/MatMul_myl5_418",
+   "ms": 0.340992,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMean_myl5_419",
+   "ms": 0.060416,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddSlicSlic_myl5_420",
+   "ms": 0.03584,
+   "blocks": [
+    "vit_layer_29"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.30/attention/v_proj/MatMul+/core/vision_enc/layers.30/attention/k_proj/MatMul+/core/vision_enc/layers.30/attention/q_proj/MatMul_myl5_421",
+   "ms": 0.2048,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_422",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_423",
+   "ms": 0.034816,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_424",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_425",
+   "ms": 0.023552,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_426",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_427",
+   "ms": 0.14848,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.30/attention/o_proj/MatMul_myl5_428",
+   "ms": 0.084992,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddReshReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_429",
+   "ms": 0.043008,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.30/mlp/fc1/MatMul_myl5_430",
+   "ms": 0.323584,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_431",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.30/mlp/fc2/MatMul_myl5_432",
+   "ms": 0.340992,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_433",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_30"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.31/attention/v_proj/MatMul+/core/vision_enc/layers.31/attention/k_proj/MatMul+/core/vision_enc/layers.31/attention/q_proj/MatMul_myl5_434",
+   "ms": 0.2048,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMul_myl5_435",
+   "ms": 0.113664,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MulAddTranMul_myl5_436",
+   "ms": 0.038912,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl5_437",
+   "ms": 0.045056,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshMove_myl5_438",
+   "ms": 0.0256,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAddReshTranReshSlicReshNegReshSlicConcReshMulMulAddMulReshMove_myl5_439",
+   "ms": 0.111616,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl5_440",
+   "ms": 0.150528,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.31/attention/o_proj/MatMul_myl5_441",
+   "ms": 0.086016,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl5_442",
+   "ms": 0.044032,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.31/mlp/fc1/MatMul_myl5_443",
+   "ms": 0.32256,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddDivCastErfCastAddMulMul_myl5_444",
+   "ms": 0.095232,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/vision_enc/layers.31/mlp/fc2/MatMul_myl5_445",
+   "ms": 0.34304,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddAddTranCastCastCast_myl5_446",
+   "ms": 0.074752,
+   "blocks": [
+    "vit_layer_31"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/vision_enc/neck/fpn_layers.2/proj1/Conv",
+   "ms": 0.0256,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.2/proj1/Conv",
+   "ms": 0.0256,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.2/proj2/Conv",
+   "ms": 0.051088,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to {ForeignNode[core.first_token + ONNXTRT_Broadcast_9455.../core/Transpose + /core/Reshape_12]}",
+   "ms": 0.007168,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__mye20695_0_myl10_0",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReplReshSlicReplReshTran_myl10_1",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshSlicReplReshTranReshCastMeanSubMulMeanReshTranResh_myl10_2",
+   "ms": 0.084992,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshAddTranReshResh_myl10_3",
+   "ms": 0.054272,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.0/self_attn/v_proj/MatMul_myl10_4",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.0/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.0/self_attn/q_proj/MatMul_myl10_5",
+   "ms": 0.057344,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104618_myl10_6",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104614i64_myl10_7",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_8",
+   "ms": 0.196608,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_9",
+   "ms": 0.038912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_10",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.0/cross_attn/q_proj/MatMul_myl10_11",
+   "ms": 0.034816,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_12",
+   "ms": 0.02048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Repl_myl10_13",
+   "ms": 0.04608,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshReshTran_myl10_14",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/prompt_cross_attn/v_proj/MatMul+/core/prompt_cross_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.5/cross_attn/v_proj/MatMul+/core/decoder/detr_encoder/layers.5/cross_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.4/cross_attn/v_proj/MatMul+/core/decoder/detr_encoder/layers.4/cross",
+   "ms": 0.032768,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104599_myl10_16",
+   "ms": 0.001024,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104595i64_myl10_17",
+   "ms": 0.001024,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_18",
+   "ms": 0.00512,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReplCastSum_myl10_19",
+   "ms": 0.003904,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshGtrReshNotAndOrReshReshCastReshIotaCastReshMulIotaCastReshAddCastGathGath_myl10_20",
+   "ms": 0.005088,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_IotaCastReshEqlGtrOr_myl10_21",
+   "ms": 0.004096,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104564_myl10_22",
+   "ms": 0.002016,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104560i64_myl10_23",
+   "ms": 0.023648,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_24",
+   "ms": 0.078624,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_25",
+   "ms": 0.064512,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_26",
+   "ms": 0.023552,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.0/mlp/fc1/MatMul_myl10_27",
+   "ms": 0.176128,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_28",
+   "ms": 0.164864,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMean_myl10_29",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAddReshResh_myl10_30",
+   "ms": 0.05632,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.1/self_attn/v_proj/MatMul_myl10_31",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.1/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.1/self_attn/q_proj/MatMul_myl10_32",
+   "ms": 0.05632,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104529_myl10_33",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104525i64_myl10_34",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_35",
+   "ms": 0.195584,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_36",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_37",
+   "ms": 0.0216,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.1/cross_attn/q_proj/MatMul_myl10_38",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_39",
+   "ms": 0.0512,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104510_myl10_40",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104506i64_myl10_41",
+   "ms": 0.002912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_42",
+   "ms": 0.042688,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104475_myl10_43",
+   "ms": 0.037888,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104471i64_myl10_44",
+   "ms": 0.06032,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_45",
+   "ms": 0.065504,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_46",
+   "ms": 0.041984,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_47",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.1/mlp/fc1/MatMul_myl10_48",
+   "ms": 0.182272,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_49",
+   "ms": 0.164864,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMean_myl10_50",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAddReshResh_myl10_51",
+   "ms": 0.055296,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.2/self_attn/v_proj/MatMul_myl10_52",
+   "ms": 0.030848,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.2/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.2/self_attn/q_proj/MatMul_myl10_53",
+   "ms": 0.057344,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104440_myl10_54",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104436i64_myl10_55",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_56",
+   "ms": 0.2304,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_57",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_58",
+   "ms": 0.023552,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.2/cross_attn/q_proj/MatMul_myl10_59",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_60",
+   "ms": 0.091136,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104421_myl10_61",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104417i64_myl10_62",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_63",
+   "ms": 0.03696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104386_myl10_64",
+   "ms": 0.038912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104382i64_myl10_65",
+   "ms": 0.060416,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_66",
+   "ms": 0.06144,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_67",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_68",
+   "ms": 0.04624,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.2/mlp/fc1/MatMul_myl10_69",
+   "ms": 0.232448,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_70",
+   "ms": 0.166912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMean_myl10_71",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAddReshResh_myl10_72",
+   "ms": 0.05632,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.3/self_attn/v_proj/MatMul_myl10_73",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.3/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.3/self_attn/q_proj/MatMul_myl10_74",
+   "ms": 0.093248,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104351_myl10_75",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104347i64_myl10_76",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_77",
+   "ms": 0.19456,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_78",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_79",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.3/cross_attn/q_proj/MatMul_myl10_80",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_81",
+   "ms": 0.07168,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104332_myl10_82",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104328i64_myl10_83",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_84",
+   "ms": 0.006144,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104297_myl10_85",
+   "ms": 0.002272,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104293i64_myl10_86",
+   "ms": 0.054048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_87",
+   "ms": 0.059392,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_88",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_89",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.3/mlp/fc1/MatMul_myl10_90",
+   "ms": 0.7936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_91",
+   "ms": 0.166912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMean_myl10_92",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAddReshResh_myl10_93",
+   "ms": 0.055296,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.4/self_attn/v_proj/MatMul_myl10_94",
+   "ms": 0.463872,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.4/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.4/self_attn/q_proj/MatMul_myl10_95",
+   "ms": 0.057344,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104262_myl10_96",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104258i64_myl10_97",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_98",
+   "ms": 0.196608,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_99",
+   "ms": 0.038912,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_100",
+   "ms": 0.023552,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.4/cross_attn/q_proj/MatMul_myl10_101",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_102",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104243_myl10_103",
+   "ms": 0.063296,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104239i64_myl10_104",
+   "ms": 0.038144,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_105",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104208_myl10_106",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104204i64_myl10_107",
+   "ms": 0.043008,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_108",
+   "ms": 0.14256,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_109",
+   "ms": 0.082784,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_110",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.4/mlp/fc1/MatMul_myl10_111",
+   "ms": 0.191488,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_112",
+   "ms": 0.165888,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMean_myl10_113",
+   "ms": 0.032768,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAddReshResh_myl10_114",
+   "ms": 0.055296,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.5/self_attn/v_proj/MatMul_myl10_115",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.5/self_attn/k_proj/MatMul+/core/decoder/detr_encoder/layers.5/self_attn/q_proj/MatMul_myl10_116",
+   "ms": 0.057344,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye104173_myl10_117",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104169i64_myl10_118",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_119",
+   "ms": 0.195584,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_120",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_121",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.5/cross_attn/q_proj/MatMul_myl10_122",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_123",
+   "ms": 0.06144,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104138_myl10_124",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104134i64_myl10_125",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_126",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104103_myl10_127",
+   "ms": 0.002656,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104099i64_myl10_128",
+   "ms": 0.066368,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_129",
+   "ms": 0.057952,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_130",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_131",
+   "ms": 0.073728,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_encoder/layers.5/mlp/fc1/MatMul_myl10_132",
+   "ms": 0.22016,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAdd_myl10_133",
+   "ms": 0.164864,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTran_myl10_134",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl10_135",
+   "ms": 0.02272,
+   "blocks": [
+    "detr_encoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/prompt_cross_attn/q_proj/MatMul_myl10_136",
+   "ms": 0.029696,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_137",
+   "ms": 0.055296,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye104068_myl10_138",
+   "ms": 0.001024,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^104064i64_myl10_139",
+   "ms": 0.001024,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl10_140",
+   "ms": 0.00512,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl10_141",
+   "ms": 0.068384,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_FcAdd_myl10_142",
+   "ms": 0.104448,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTran_myl10_143",
+   "ms": 0.024576,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTran_myl10_144",
+   "ms": 0.021504,
+   "blocks": [
+    "mask:prompt_cross_attn"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/vision_enc/neck/fpn_layers.1/scale_layers.0/ConvTranspose",
+   "ms": 0.027648,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.1/scale_layers.0/ConvTranspose",
+   "ms": 0.169984,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.1/proj1/Conv",
+   "ms": 0.04608,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.1/proj2/Conv",
+   "ms": 0.1792,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/pixel_decoder/Resize",
+   "ms": 0.0256,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/pixel_decoder/Resize",
+   "ms": 0.054272,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/Unsqueeze_22",
+   "ms": 0,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/Expand_4",
+   "ms": 0.0256,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/Expand_4",
+   "ms": 0.093184,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/Reshape_11",
+   "ms": 0,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to PWN(/core/pixel_decoder/Add)",
+   "ms": 0,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 1 to PWN(/core/pixel_decoder/Add)",
+   "ms": 0.088064,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye47_0_myl23_0",
+   "ms": 0.002048,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastCastAddCast_myl23_1",
+   "ms": 0.125952,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/pixel_decoder/conv_layers.0/Conv",
+   "ms": 0,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/pixel_decoder/conv_layers.0/Conv",
+   "ms": 0.53248,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to {ForeignNode[/core/pixel_decoder/norms.0/Constant_1_output_0 + ONNXTRT_unsqueezeTensor.../core/pixel_decoder/Relu]}",
+   "ms": 0.086016,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye530_0_myl27_0",
+   "ms": 0.002048,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Move_myl27_1",
+   "ms": 0.00512,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Move_myl27_2",
+   "ms": 0.004096,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshCastSubMulAddSqrtDivCastMulAddReshMulAddReluMeanMean_myl27_3",
+   "ms": 1.19398,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/vision_enc/neck/fpn_layers.0/scale_layers.0/ConvTranspose",
+   "ms": 0.026624,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.0/scale_layers.0/ConvTranspose",
+   "ms": 0.171008,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to PWN(PWN(PWN(PWN(PWN(/core/vision_enc/neck/fpn_layers.0/scale_layers.1/Constant_output_0 + ONNXTRT_Broadcast_9432, PWN(/core/vision_enc/neck/fpn_layers.0/scale_layers.1/Div)), PWN(/core/vision_enc/neck/fpn_layers.0/scale_layers.1/Erf)), /core/vision_enc/nec",
+   "ms": 0,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye60_0_myl31_0",
+   "ms": 0.009216,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastDivErfAddMulMulCast_myl31_1",
+   "ms": 0.052224,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/vision_enc/neck/fpn_layers.0/scale_layers.2/ConvTranspose",
+   "ms": 0,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.0/scale_layers.2/ConvTranspose",
+   "ms": 0.169984,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.0/proj1/Conv",
+   "ms": 0.093184,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/vision_enc/neck/fpn_layers.0/proj2/Conv",
+   "ms": 0.528384,
+   "blocks": [
+    "fpn_neck"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/pixel_decoder/Resize_1",
+   "ms": 0.086016,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/pixel_decoder/Resize_1",
+   "ms": 0.207872,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/Unsqueeze_18",
+   "ms": 0.086016,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/Unsqueeze_18",
+   "ms": 0,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/Expand_3",
+   "ms": 0.3584,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/Reshape_9",
+   "ms": 0.328704,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "/core/Reshape_9",
+   "ms": 0,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to PWN(/core/pixel_decoder/Add_1)",
+   "ms": 0,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye47_0_myl44_0",
+   "ms": 0.001024,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastCastAddCast_myl44_1",
+   "ms": 0.489472,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to /core/pixel_decoder/conv_layers.1/Conv",
+   "ms": 0,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/pixel_decoder/conv_layers.1/Conv",
+   "ms": 2.01984,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 0 to {ForeignNode[/core/pixel_decoder/norms.1/Constant_1_output_0 + ONNXTRT_unsqueezeTensor_17371.../core/pixel_decoder/Relu_1]}",
+   "ms": 0.328704,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye530_0_myl48_0",
+   "ms": 0.001024,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Move_myl48_1",
+   "ms": 0.003072,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Move_myl48_2",
+   "ms": 0.003072,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshCastSubMulAddSqrtDivCastMulAddReshMulAddReluMeanMean_myl48_3",
+   "ms": 0.744448,
+   "blocks": [],
+   "by_order": true
+  },
+  {
+   "name": "Reformatting CopyNode for Output Tensor 0 to {ForeignNode[/core/pixel_decoder/norms.1/Constant_1_output_0 + ONNXTRT_unsqueezeTensor_17371.../core/pixel_decoder/Relu_1]}",
+   "ms": 0.331776,
+   "blocks": [
+    "mask:pixel_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/instance_proj/Conv",
+   "ms": 0.363008,
+   "blocks": [
+    "mask:instance_projection"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "Reformatting CopyNode for Input Tensor 6 to {ForeignNode[ONNXTRT_Broadcast_10517.../core/Sigmoid]}",
+   "ms": 0.328848,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye111082_0_myl52_0",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_SigmReplSlicReshSlicReshMulSubReshAddReshSlicReshSlicReshMulSubReshAddReshConcReshSlicSubEtc_myl52_1",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1/MatMul_myl52_2",
+   "ms": 0.016384,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2/MatMul_myl52_3",
+   "ms": 0.053376,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReplReplConcReshReshTranSlicReplReplConcSlicAddReshReshTran_myl52_4",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/self_attn/v_proj/MatMul_myl52_5",
+   "ms": 0.023552,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.0/self_attn/q_proj/MatMul_myl52_6",
+   "ms": 0.023808,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451681_myl52_7",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451677i64_myl52_8",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_9",
+   "ms": 0.045056,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/self_attn/o_proj/MatMul_myl52_10",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAddAdd_myl52_11",
+   "ms": 0.041024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/text_cross_attn/q_proj/MatMul_myl52_12",
+   "ms": 0.034592,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_13",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMulIotaCastReshAddCastGathReshIotaCastReshEqlGtrAndAndOrMoveReplConcReshCastSum_myl52_14",
+   "ms": 0.033472,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshReplConcNeqCastIotaEqlSeleOr_myl52_15",
+   "ms": 0.065536,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Cums_myl52_16",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Sele_myl52_17",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Repl_myl52_18",
+   "ms": 0.027488,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_Scat_myl52_19",
+   "ms": 0.057376,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_SlicMaxConc_myl52_20",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/dot_product_scoring/text_mlp/layer1/MatMul_myl52_21",
+   "ms": 0.045856,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/dot_product_scoring/text_mlp/layer2/MatMul_myl52_22",
+   "ms": 0.045056,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshReshTranAddCastMeanSubMulMean_myl52_23",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/text_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/layers.5/text_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.4/text_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/layers.4/text_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.3/",
+   "ms": 0.057376,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451662_myl52_25",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451658i64_myl52_26",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_27",
+   "ms": 0.026592,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451627_myl52_28",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451623i64_myl52_29",
+   "ms": 0.02272,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_30",
+   "ms": 0.030816,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/text_cross_attn/o_proj/MatMul_myl52_31",
+   "ms": 0.043168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshReshTranReshAddCastMeanSubMulMean_myl52_32",
+   "ms": 0.009216,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_33",
+   "ms": 0.02448,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/vision_cross_attn/q_proj/MatMul_myl52_34",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_35",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_36",
+   "ms": 0.025984,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1/MatMul_myl52_37",
+   "ms": 0.099328,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_38",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2/MatMul_myl52_39",
+   "ms": 0.078848,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_40",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1/MatMul_myl52_41",
+   "ms": 0.075776,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_42",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2/MatMul_myl52_43",
+   "ms": 0.078848,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_44",
+   "ms": 0.190464,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReplReplConcSlic_myl52_45",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshReshAddReshTran_myl52_46",
+   "ms": 0.052224,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/vision_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.4/vision_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.3/vision_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.2/vision_cross_attn/k_proj/MatMul+/core/decoder/detr_decoder/l",
+   "ms": 0.152576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451592_myl52_48",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451588i64_myl52_49",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_50",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_51",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/vision_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/layers.4/vision_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/layers.3/vision_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/layers.2/vision_cross_attn/v_proj/MatMul+/core/decoder/detr_decoder/l",
+   "ms": 0.154624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451573_myl52_53",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451569i64_myl52_54",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_55",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/vision_cross_attn/o_proj/MatMul_myl52_56",
+   "ms": 0.014336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_57",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.0/mlp/fc1/MatMul_myl52_58",
+   "ms": 0.049152,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_59",
+   "ms": 0.145408,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_60",
+   "ms": 0.009216,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer1/MatMul_myl52_61",
+   "ms": 0.013312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer2/MatMul_myl52_62",
+   "ms": 0.06144,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer3/MatMul_myl52_63",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MaxMinMaxMinSubMaxMinDivLogAddSigmSlicReshSlicReshSlicReshSlicReshMulAddReshSubReshMulAddEtc_myl52_64",
+   "ms": 0.063488,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1_1/MatMul_myl52_65",
+   "ms": 0.017408,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2_1/MatMul_myl52_66",
+   "ms": 0.029056,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_SlicConcSlicAddReshResh_myl52_67",
+   "ms": 0.032672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.1/self_attn/q_proj/MatMul_myl52_68",
+   "ms": 0.053248,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/self_attn/v_proj/MatMul_myl52_69",
+   "ms": 0.013312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451538_myl52_70",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451534i64_myl52_71",
+   "ms": 0.003072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_72",
+   "ms": 0.037888,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/self_attn/o_proj/MatMul_myl52_73",
+   "ms": 0.036864,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_74",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_75",
+   "ms": 0.02864,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/text_cross_attn/q_proj/MatMul_myl52_76",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_77",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451519_myl52_78",
+   "ms": 0.003424,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451515i64_myl52_79",
+   "ms": 0.003936,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_80",
+   "ms": 0.043008,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451484_myl52_81",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451480i64_myl52_82",
+   "ms": 0.031744,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_83",
+   "ms": 0.030656,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/text_cross_attn/o_proj/MatMul_myl52_84",
+   "ms": 0.08896,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_85",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_86",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/vision_cross_attn/q_proj/MatMul_myl52_87",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_88",
+   "ms": 0.03584,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_89",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1_1/MatMul_myl52_90",
+   "ms": 0.099328,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_91",
+   "ms": 0.141312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2_1/MatMul_myl52_92",
+   "ms": 0.079936,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_93",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1_1/MatMul_myl52_94",
+   "ms": 0.074752,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_95",
+   "ms": 0.141312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2_1/MatMul_myl52_96",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_97",
+   "ms": 0.18944,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ConcSlic_myl52_98",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451449_myl52_99",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451445i64_myl52_100",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_101",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_102",
+   "ms": 0.047168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451430_myl52_103",
+   "ms": 0.034944,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451426i64_myl52_104",
+   "ms": 0.040832,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_105",
+   "ms": 0.178176,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/vision_cross_attn/o_proj/MatMul_myl52_106",
+   "ms": 0.01536,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_107",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.1/mlp/fc1/MatMul_myl52_108",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_109",
+   "ms": 0.139264,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_110",
+   "ms": 0.009216,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer1_1/MatMul_myl52_111",
+   "ms": 0.062528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer2_1/MatMul_myl52_112",
+   "ms": 0.032768,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer3_1/MatMul_myl52_113",
+   "ms": 0.009216,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MaxMinSubMaxMaxMinMinDivLogAddSigmSlicReshSlicReshSlicReshSlicReshMulAddReshSubReshMulAddEtc_myl52_114",
+   "ms": 0.0408,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1_2/MatMul_myl52_115",
+   "ms": 0.039936,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2_2/MatMul_myl52_116",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_SlicConcSlicAddReshResh_myl52_117",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.2/self_attn/q_proj/MatMul_myl52_118",
+   "ms": 0.0768,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/self_attn/v_proj/MatMul_myl52_119",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451395_myl52_120",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451391i64_myl52_121",
+   "ms": 0.005504,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_122",
+   "ms": 0.045056,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/self_attn/o_proj/MatMul_myl52_123",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_124",
+   "ms": 0.03472,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_125",
+   "ms": 0.032768,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/text_cross_attn/q_proj/MatMul_myl52_126",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_127",
+   "ms": 0.029408,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451376_myl52_128",
+   "ms": 0.033792,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451372i64_myl52_129",
+   "ms": 0.032864,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_130",
+   "ms": 0.034816,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451341_myl52_131",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451337i64_myl52_132",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_133",
+   "ms": 0.039296,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/text_cross_attn/o_proj/MatMul_myl52_134",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_135",
+   "ms": 0.03584,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_136",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/vision_cross_attn/q_proj/MatMul_myl52_137",
+   "ms": 0.034816,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_138",
+   "ms": 0.032768,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_139",
+   "ms": 0.027488,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1_2/MatMul_myl52_140",
+   "ms": 0.114368,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_141",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2_2/MatMul_myl52_142",
+   "ms": 0.078848,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_143",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1_2/MatMul_myl52_144",
+   "ms": 0.073728,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_145",
+   "ms": 0.140448,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2_2/MatMul_myl52_146",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_147",
+   "ms": 0.186368,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ConcSlic_myl52_148",
+   "ms": 0.131072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451306_myl52_149",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451302i64_myl52_150",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_151",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_152",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451287_myl52_153",
+   "ms": 0.028032,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451283i64_myl52_154",
+   "ms": 0.034944,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_155",
+   "ms": 0.1616,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/vision_cross_attn/o_proj/MatMul_myl52_156",
+   "ms": 0.014336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_157",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.2/mlp/fc1/MatMul_myl52_158",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_159",
+   "ms": 0.169984,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_160",
+   "ms": 0.009216,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer1_2/MatMul_myl52_161",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer2_2/MatMul_myl52_162",
+   "ms": 0.080896,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer3_2/MatMul_myl52_163",
+   "ms": 0.065536,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MaxMinSubMaxMaxMinMinDivLogAddSigmSlicReshSlicReshSlicReshSlicReshMulAddReshSubReshMulAddEtc_myl52_164",
+   "ms": 0.074528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1_3/MatMul_myl52_165",
+   "ms": 0.016384,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2_3/MatMul_myl52_166",
+   "ms": 0.01136,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_SlicConcSlicAddReshResh_myl52_167",
+   "ms": 0.029696,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.3/self_attn/q_proj/MatMul_myl52_168",
+   "ms": 0.072704,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/self_attn/v_proj/MatMul_myl52_169",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451252_myl52_170",
+   "ms": 0.037888,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451248i64_myl52_171",
+   "ms": 0.025888,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_172",
+   "ms": 0.041632,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/self_attn/o_proj/MatMul_myl52_173",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_174",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_175",
+   "ms": 0.033792,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/text_cross_attn/q_proj/MatMul_myl52_176",
+   "ms": 0.089088,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_177",
+   "ms": 0.006144,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451233_myl52_178",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451229i64_myl52_179",
+   "ms": 0.003296,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_180",
+   "ms": 0.042976,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451198_myl52_181",
+   "ms": 0.004096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451194i64_myl52_182",
+   "ms": 0.004096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_183",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/text_cross_attn/o_proj/MatMul_myl52_184",
+   "ms": 0.03584,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_185",
+   "ms": 0.038912,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_186",
+   "ms": 0.032768,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/vision_cross_attn/q_proj/MatMul_myl52_187",
+   "ms": 0.03584,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_188",
+   "ms": 0.03584,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_189",
+   "ms": 0.029632,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1_3/MatMul_myl52_190",
+   "ms": 0.099136,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_191",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2_3/MatMul_myl52_192",
+   "ms": 0.078848,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_193",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1_3/MatMul_myl52_194",
+   "ms": 0.075776,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_195",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2_3/MatMul_myl52_196",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_197",
+   "ms": 0.186368,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ConcSlic_myl52_198",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451163_myl52_199",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451159i64_myl52_200",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_201",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_202",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451144_myl52_203",
+   "ms": 0.026496,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451140i64_myl52_204",
+   "ms": 0.021568,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_205",
+   "ms": 0.150528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/vision_cross_attn/o_proj/MatMul_myl52_206",
+   "ms": 0.013312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_207",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.3/mlp/fc1/MatMul_myl52_208",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_209",
+   "ms": 0.466944,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_210",
+   "ms": 0.017408,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer1_3/MatMul_myl52_211",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer2_3/MatMul_myl52_212",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer3_3/MatMul_myl52_213",
+   "ms": 0.094208,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MaxMinSubMaxMaxMinMinDivLogAddSigmSlicReshSlicReshSlicReshSlicReshMulAddReshSubReshMulAddEtc_myl52_214",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1_4/MatMul_myl52_215",
+   "ms": 0.027648,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2_4/MatMul_myl52_216",
+   "ms": 0.069632,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_SlicConcSlicAddReshResh_myl52_217",
+   "ms": 0.060416,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.4/self_attn/q_proj/MatMul_myl52_218",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/self_attn/v_proj/MatMul_myl52_219",
+   "ms": 0.072704,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye451109_myl52_220",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451105i64_myl52_221",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_222",
+   "ms": 0.018432,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/self_attn/o_proj/MatMul_myl52_223",
+   "ms": 0.046336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_224",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_225",
+   "ms": 0.058368,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/text_cross_attn/q_proj/MatMul_myl52_226",
+   "ms": 0.044032,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_227",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451090_myl52_228",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451086i64_myl52_229",
+   "ms": 0.02272,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_230",
+   "ms": 0.023904,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451055_myl52_231",
+   "ms": 0.022304,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451051i64_myl52_232",
+   "ms": 0.021504,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_233",
+   "ms": 0.031648,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/text_cross_attn/o_proj/MatMul_myl52_234",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_235",
+   "ms": 0.006144,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_236",
+   "ms": 0.028992,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/vision_cross_attn/q_proj/MatMul_myl52_237",
+   "ms": 0.064512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_238",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_239",
+   "ms": 0.024576,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1_4/MatMul_myl52_240",
+   "ms": 0.096256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_241",
+   "ms": 0.141312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2_4/MatMul_myl52_242",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_243",
+   "ms": 0.006144,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1_4/MatMul_myl52_244",
+   "ms": 0.074752,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_245",
+   "ms": 0.139264,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2_4/MatMul_myl52_246",
+   "ms": 0.07888,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_247",
+   "ms": 0.186368,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ConcSlic_myl52_248",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451020_myl52_249",
+   "ms": 0.003072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451016i64_myl52_250",
+   "ms": 0.002048,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_251",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_252",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye451009_myl52_253",
+   "ms": 0.027712,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^451005i64_myl52_254",
+   "ms": 0.003392,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_255",
+   "ms": 0.129024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/vision_cross_attn/o_proj/MatMul_myl52_256",
+   "ms": 0.014336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_257",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.4/mlp/fc1/MatMul_myl52_258",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_259",
+   "ms": 0.135168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_260",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer1_4/MatMul_myl52_261",
+   "ms": 0.012288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer2_4/MatMul_myl52_262",
+   "ms": 0.107552,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_head/layer3_4/MatMul_myl52_263",
+   "ms": 0.025536,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MaxMinSubMaxMaxMinMinDivLogAddSigmSlicReshSlicReshSlicReshSlicReshMulAddReshSubReshMulAddEtc_myl52_264",
+   "ms": 0.059296,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer1_5/MatMul_myl52_265",
+   "ms": 0.016512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/ref_point_head/layer2_5/MatMul_myl52_266",
+   "ms": 0.011264,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_SlicConcSlicAddReshResh_myl52_267",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/self_attn/k_proj/MatMul+/core/decoder/detr_decoder/layers.5/self_attn/q_proj/MatMul_myl52_268",
+   "ms": 0.04608,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/self_attn/v_proj/MatMul_myl52_269",
+   "ms": 0.01136,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__mye450998_myl52_270",
+   "ms": 0.001024,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^450994i64_myl52_271",
+   "ms": 0.004128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_272",
+   "ms": 0.037888,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/self_attn/o_proj/MatMul_myl52_273",
+   "ms": 0.031424,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_274",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_275",
+   "ms": 0.023712,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/text_cross_attn/q_proj/MatMul_myl52_276",
+   "ms": 0.041056,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_277",
+   "ms": 0.022528,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__mye450963_myl52_278",
+   "ms": 0.019712,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "cast_hvar^450959i64_myl52_279",
+   "ms": 0.019712,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranReshTranMulReshMove_myl52_280",
+   "ms": 0.07904,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_281",
+   "ms": 0.044032,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/text_cross_attn/o_proj/MatMul_myl52_282",
+   "ms": 0.041984,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMean_myl52_283",
+   "ms": 0.031968,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshTranReshAdd_myl52_284",
+   "ms": 0.058976,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/vision_cross_attn/q_proj/MatMul_myl52_285",
+   "ms": 0.045152,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_TranMulReshMove_myl52_286",
+   "ms": 0.025184,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_287",
+   "ms": 0.023296,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer1_5/MatMul_myl52_288",
+   "ms": 0.077696,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_289",
+   "ms": 0.139264,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_x/layer2_5/MatMul_myl52_290",
+   "ms": 0.078848,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_MoveReplConc_myl52_291",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer1_5/MatMul_myl52_292",
+   "ms": 0.073728,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_293",
+   "ms": 0.140288,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/box_rpb_embed_y/layer2_5/MatMul_myl52_294",
+   "ms": 0.079872,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddReshAddReshAddReshTranSlic_myl52_295",
+   "ms": 0.185344,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ConcSlic_myl52_296",
+   "ms": 0.132096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_TranMul_myl52_297",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMove_myl52_298",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "_gemm_mha_v2_myl52_299",
+   "ms": 0.134144,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/vision_cross_attn/o_proj/MatMul_myl52_300",
+   "ms": 0.013312,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_301",
+   "ms": 0.008192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/layers.5/mlp/fc1/MatMul_myl52_302",
+   "ms": 0.047104,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_FcAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_303",
+   "ms": 0.094208,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshTranReshSlicSlicCastMeanSubMulMean_myl52_304",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshReshReshReshReshAddSqrtDivMulCastMulAddReshConcGath_myl52_305",
+   "ms": 0.04608,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/dot_product_scoring/query_proj/MatMul+/core/decoder/box_head/layer1/MatMul_myl52_306",
+   "ms": 0.059392,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshAddRelu_myl52_307",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/box_head/layer2/MatMul_myl52_308",
+   "ms": 0.038912,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_AddRelu_myl52_309",
+   "ms": 0.03072,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/box_head/layer3/MatMul_myl52_310",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReshReshReshReshReshReshConcMaxMinSubMaxMaxMinMinDivLogAddAddSigmSlicReshSlicReshSlicReshEtc_myl52_311",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshAdd_myl52_312",
+   "ms": 0.090112,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_CastReshSum_myl52_313",
+   "ms": 0.004096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_AddSqrtDivMulCastMulAddReshMulSum_myl52_314",
+   "ms": 0.018432,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "__myl_ReshMaxMinReshDiv_myl52_315",
+   "ms": 0.025632,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/dot_product_scoring/text_proj/Gemm_myl52_316",
+   "ms": 0.056064,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_Repl_myl52_317",
+   "ms": 0.026624,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/dot_product_scoring/MatMul_myl52_318",
+   "ms": 0.055296,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_319",
+   "ms": 0.00512,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1_5/MatMul_myl52_320",
+   "ms": 0.007168,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2_5/MatMul_myl52_321",
+   "ms": 0.034592,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3_5/MatMul_myl52_322",
+   "ms": 0.050176,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_323",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1_4/MatMul_myl52_324",
+   "ms": 0.050176,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2_4/MatMul_myl52_325",
+   "ms": 0.027648,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3_4/MatMul_myl52_326",
+   "ms": 0.08192,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_327",
+   "ms": 0.04336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1_3/MatMul_myl52_328",
+   "ms": 0.036672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2_3/MatMul_myl52_329",
+   "ms": 0.043008,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3_3/MatMul_myl52_330",
+   "ms": 0.05632,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_331",
+   "ms": 0.066688,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1_2/MatMul_myl52_332",
+   "ms": 0.028672,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2_2/MatMul_myl52_333",
+   "ms": 0.027648,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3_2/MatMul_myl52_334",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_335",
+   "ms": 0.04096,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1_1/MatMul_myl52_336",
+   "ms": 0.046016,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2_1/MatMul_myl52_337",
+   "ms": 0.035776,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3_1/MatMul_myl52_338",
+   "ms": 0.048128,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl52_339",
+   "ms": 0.0256,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer1/MatMul_myl52_340",
+   "ms": 0.026336,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer2/MatMul_myl52_341",
+   "ms": 0.027648,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/decoder/detr_decoder/presence_head/layer3/MatMul_myl52_342",
+   "ms": 0.04608,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_ReplReshCastAddMaxMinReshAddMaxMinReshAddMaxMinReshAddMaxMinReshAddMaxMinReshMulMaxMinReshEtc_myl52_343",
+   "ms": 0.023552,
+   "blocks": [
+    "detr_decoder"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/mask_embedder/layers.0/MatMul_myl52_344",
+   "ms": 0.036672,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/mask_embedder/layers.1/MatMul_myl52_345",
+   "ms": 0.012288,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/mask_embedder/layers.2/MatMul_myl52_346",
+   "ms": 0.049056,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/Einsum_myl52_347",
+   "ms": 0.377856,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "__myl_Sigm_myl52_348",
+   "ms": 0.259072,
+   "blocks": [
+    "mask:mask_embedder+einsum"
+   ],
+   "by_order": true
+  },
+  {
+   "name": "/core/Resize",
+   "ms": 0.098304,
+   "blocks": [
+    "mask:resize_36"
+   ],
+   "by_order": false
+  },
+  {
+   "name": "/core/Reshape_15 + /core/Reshape_16",
+   "ms": 0.023552,
+   "blocks": [],
+   "by_order": true
+  }
+ ]
+}

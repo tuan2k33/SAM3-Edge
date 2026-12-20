@@ -1,0 +1,1064 @@
+[
+ {
+  "imgsz": 420,
+  "batch": 1,
+  "classes": 1,
+  "blocks": [
+   {
+    "ms": 0.8704000115394592,
+    "peak_mb": 6.0078125,
+    "gflops": 1.0838016,
+    "block": "patch_embed+pos",
+    "group": "vit_embed",
+    "weights_mb": 1.15234375
+   },
+   {
+    "ms": 6.179840087890625,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_00",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0750720500946045,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_01",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.181567907333374,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_02",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3075199127197266,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_03",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1723520755767822,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_04",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.319808006286621,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_05",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.876415967941284,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_06",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.7699201107025146,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_07",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 4.073472023010254,
+    "peak_mb": 26.21484375,
+    "gflops": 28.3262976,
+    "block": "vit_layer_08",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.2440319061279297,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_09",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1109120845794678,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_10",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 4.1451520919799805,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_11",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3894400596618652,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_12",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0013439655303955,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_13",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.9081599712371826,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_14",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.226624011993408,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_15",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.210239887237549,
+    "peak_mb": 26.21484375,
+    "gflops": 28.3262976,
+    "block": "vit_layer_16",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1232640743255615,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_17",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.29420804977417,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_18",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.384320020675659,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_19",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0658559799194336,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_20",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.279871940612793,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_21",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3955841064453125,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_22",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.796544075012207,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_23",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.185663938522339,
+    "peak_mb": 26.21484375,
+    "gflops": 28.3262976,
+    "block": "vit_layer_24",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.31878399848938,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_25",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.8272640705108643,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_26",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3720319271087646,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_27",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.31878399848938,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_28",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0617599487304688,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_29",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.251199960708618,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_30",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3085439205169678,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_31",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.939903974533081,
+    "peak_mb": 15.5625,
+    "gflops": 37.306368,
+    "block": "fpn_neck",
+    "group": "fpn_neck",
+    "weights_mb": 14.88134765625
+   },
+   {
+    "ms": 12.489888191223145,
+    "peak_mb": 10.9619140625,
+    "gflops": 20.775272448,
+    "block": "detr_encoder",
+    "group": "detr_encoder",
+    "weights_mb": 18.0673828125
+   },
+   {
+    "ms": 54.07756805419922,
+    "peak_mb": 14.63720703125,
+    "gflops": 8.36012544,
+    "block": "detr_decoder+heads",
+    "group": "detr_decoder",
+    "weights_mb": 24.33408546447754
+   },
+   {
+    "ms": 1.379263997077942,
+    "peak_mb": 2.81689453125,
+    "gflops": 0.273809408,
+    "block": "mask:prompt_cross_attn",
+    "group": "mask_head",
+    "weights_mb": 0.5029296875
+   },
+   {
+    "ms": 2.6019840240478516,
+    "peak_mb": 30.0625,
+    "gflops": 21.233664,
+    "block": "mask:pixel_decoder",
+    "group": "mask_head",
+    "weights_mb": 3.37939453125
+   },
+   {
+    "ms": 0.2242559939622879,
+    "peak_mb": 7.03125,
+    "gflops": 1.8874368,
+    "block": "mask:instance_projection",
+    "group": "mask_head",
+    "weights_mb": 0.12548828125
+   },
+   {
+    "ms": 0.2170879989862442,
+    "peak_mb": 14.16015625,
+    "gflops": 1.5532032,
+    "block": "mask:mask_embedder+einsum",
+    "group": "mask_head",
+    "weights_mb": 0.37646484375
+   },
+   {
+    "ms": 0.08089599758386612,
+    "peak_mb": 0.49462890625,
+    "gflops": 0.0,
+    "block": "mask:resize_36",
+    "group": "mask_head",
+    "weights_mb": 0.0
+   }
+  ],
+  "end_to_end": {
+   "ms": 184.04762268066406,
+   "peak_mb": 40.93115234375,
+   "gflops": 998.915204096
+  },
+  "text_encoder": {
+   "ms": 21.147647857666016,
+   "peak_mb": 8.1904296875,
+   "gflops": 19.44584192,
+   "weights_mb": 674.67626953125
+  },
+  "global_layers": [
+   7,
+   15,
+   23,
+   31
+  ],
+  "weights_mb": 928.2144584655762,
+  "gpu_temp_end": 75.1
+ },
+ {
+  "imgsz": 420,
+  "batch": 1,
+  "classes": 4,
+  "blocks": [
+   {
+    "ms": 0.506879985332489,
+    "peak_mb": 6.400390625,
+    "gflops": 1.0838016,
+    "block": "patch_embed+pos",
+    "group": "vit_embed",
+    "weights_mb": 1.15234375
+   },
+   {
+    "ms": 2.8825600147247314,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_00",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.2819199562072754,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_01",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.915328025817871,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_02",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.865151882171631,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_03",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.91430401802063,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_04",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.9327359199523926,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_05",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.3464319705963135,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_06",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.7699201107025146,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_07",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.935807943344116,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_08",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.866175889968872,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_09",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0801920890808105,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_10",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.458048105239868,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_11",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.846719980239868,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_12",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.939903974533081,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_13",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1600639820098877,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_14",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.9624319076538086,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_15",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.299328088760376,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_16",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.097599983215332,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_17",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1293439865112305,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_18",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.9911038875579834,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_19",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 4.504576206207275,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_20",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.1201279163360596,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_21",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.8620800971984863,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_22",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.879487991333008,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_23",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.817023992538452,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_24",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.305471897125244,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_25",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 2.825216054916382,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_26",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.018752098083496,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_27",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0115840435028076,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_28",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.0556159019470215,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_29",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.239936113357544,
+    "peak_mb": 27.041015625,
+    "gflops": 28.3262976,
+    "block": "vit_layer_30",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.195904016494751,
+    "peak_mb": 26.439453125,
+    "gflops": 28.3262976,
+    "block": "vit_layer_31",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 3.580928087234497,
+    "peak_mb": 15.5625,
+    "gflops": 37.306368,
+    "block": "fpn_neck",
+    "group": "fpn_neck",
+    "weights_mb": 14.88134765625
+   },
+   {
+    "ms": 14.711808204650879,
+    "peak_mb": 38.7822265625,
+    "gflops": 83.101089792,
+    "block": "detr_encoder",
+    "group": "detr_encoder",
+    "weights_mb": 18.0673828125
+   },
+   {
+    "ms": 49.3067512512207,
+    "peak_mb": 46.0390625,
+    "gflops": 33.44050176,
+    "block": "detr_decoder+heads",
+    "group": "detr_decoder",
+    "weights_mb": 24.33408546447754
+   },
+   {
+    "ms": 1.680191993713379,
+    "peak_mb": 8.26611328125,
+    "gflops": 1.095237632,
+    "block": "mask:prompt_cross_attn",
+    "group": "mask_head",
+    "weights_mb": 0.5029296875
+   },
+   {
+    "ms": 9.551872253417969,
+    "peak_mb": 57.75,
+    "gflops": 84.934656,
+    "block": "mask:pixel_decoder",
+    "group": "mask_head",
+    "weights_mb": 3.37939453125
+   },
+   {
+    "ms": 0.7976959943771362,
+    "peak_mb": 28.125,
+    "gflops": 7.5497472,
+    "block": "mask:instance_projection",
+    "group": "mask_head",
+    "weights_mb": 0.12548828125
+   },
+   {
+    "ms": 0.8427519798278809,
+    "peak_mb": 44.0,
+    "gflops": 6.2128128,
+    "block": "mask:mask_embedder+einsum",
+    "group": "mask_head",
+    "weights_mb": 0.37646484375
+   },
+   {
+    "ms": 0.3092480003833771,
+    "peak_mb": 1.9775390625,
+    "gflops": 0.0,
+    "block": "mask:resize_36",
+    "group": "mask_head",
+    "weights_mb": 0.0
+   }
+  ],
+  "end_to_end": {
+   "ms": 197.46202087402344,
+   "peak_mb": 85.55322265625,
+   "gflops": 1161.165737984
+  },
+  "text_encoder": {
+   "ms": 21.390335083007812,
+   "peak_mb": 8.38671875,
+   "gflops": 77.78336768,
+   "weights_mb": 674.67626953125
+  },
+  "global_layers": [
+   7,
+   15,
+   23,
+   31
+  ],
+  "weights_mb": 928.2144584655762,
+  "gpu_temp_end": 79.2
+ },
+ {
+  "imgsz": 420,
+  "batch": 4,
+  "classes": 1,
+  "blocks": [
+   {
+    "ms": 1.206272006034851,
+    "peak_mb": 21.1220703125,
+    "gflops": 4.3352064,
+    "block": "patch_embed+pos",
+    "group": "vit_embed",
+    "weights_mb": 1.15234375
+   },
+   {
+    "ms": 12.042240142822266,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_00",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.387328147888184,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_01",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.319744110107422,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_02",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.17843246459961,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_03",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.308480262756348,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_04",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.941920280456543,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_05",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 10.477567672729492,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_06",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 11.059200286865234,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_07",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.386303901672363,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_08",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.303808212280273,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_09",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.301312446594238,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_10",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.310527801513672,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_11",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.433024406433105,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_12",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.321215629577637,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_13",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.447168350219727,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_14",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.336128234863281,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_15",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.326335906982422,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_16",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.332032203674316,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_17",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.313023567199707,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_18",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.58028793334961,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_19",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.335103988647461,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_20",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.452863693237305,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_21",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.211199760437012,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_22",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.297216415405273,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_23",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.428288459777832,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_24",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.532735824584961,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_25",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.589056015014648,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_26",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 12.445695877075195,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_27",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.154303550720215,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_28",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.441023826599121,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_29",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.408255577087402,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_30",
+    "group": "vit_window",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.073408126831055,
+    "peak_mb": 98.876953125,
+    "gflops": 113.3051904,
+    "block": "vit_layer_31",
+    "group": "vit_global",
+    "weights_mb": 26.526611328125
+   },
+   {
+    "ms": 13.557760238647461,
+    "peak_mb": 57.75,
+    "gflops": 149.225472,
+    "block": "fpn_neck",
+    "group": "fpn_neck",
+    "weights_mb": 14.88134765625
+   },
+   {
+    "ms": 15.223808288574219,
+    "peak_mb": 40.2275390625,
+    "gflops": 83.101089792,
+    "block": "detr_encoder",
+    "group": "detr_encoder",
+    "weights_mb": 18.0673828125
+   },
+   {
+    "ms": 48.41984176635742,
+    "peak_mb": 46.658203125,
+    "gflops": 33.44050176,
+    "block": "detr_decoder+heads",
+    "group": "detr_decoder",
+    "weights_mb": 24.33408546447754
+   },
+   {
+    "ms": 2.371583938598633,
+    "peak_mb": 12.89892578125,
+    "gflops": 1.095237632,
+    "block": "mask:prompt_cross_attn",
+    "group": "mask_head",
+    "weights_mb": 0.5029296875
+   },
+   {
+    "ms": 9.970687866210938,
+    "peak_mb": 57.75,
+    "gflops": 84.934656,
+    "block": "mask:pixel_decoder",
+    "group": "mask_head",
+    "weights_mb": 3.37939453125
+   },
+   {
+    "ms": 0.7874559760093689,
+    "peak_mb": 28.125,
+    "gflops": 7.5497472,
+    "block": "mask:instance_projection",
+    "group": "mask_head",
+    "weights_mb": 0.12548828125
+   },
+   {
+    "ms": 0.8826879858970642,
+    "peak_mb": 44.0,
+    "gflops": 6.2128128,
+    "block": "mask:mask_embedder+einsum",
+    "group": "mask_head",
+    "weights_mb": 0.37646484375
+   },
+   {
+    "ms": 0.30931198596954346,
+    "peak_mb": 1.9775390625,
+    "gflops": 0.0,
+    "block": "mask:resize_36",
+    "group": "mask_head",
+    "weights_mb": 0.0
+   }
+  ],
+  "end_to_end": {
+   "ms": 525.3345336914062,
+   "peak_mb": 114.556640625,
+   "gflops": 3995.660816384
+  },
+  "text_encoder": {
+   "ms": 23.364608764648438,
+   "peak_mb": 9.0341796875,
+   "gflops": 19.44584192,
+   "weights_mb": 674.67626953125
+  },
+  "global_layers": [
+   7,
+   15,
+   23,
+   31
+  ],
+  "weights_mb": 928.2144584655762,
+  "gpu_temp_end": 83.9
+ }
+]
