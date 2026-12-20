@@ -52,7 +52,7 @@ cd test && ../.venv/bin/python eval_prompt_free.py ../weight/sam3_420_prompt-fre
 
 ### Engine contract (what a refactor must not change)
 
-Every mode keeps the same I/O so the DeepStream side and the Python runtimes do not care which one built the engine:
+Every mode keeps the I/O of the contract `ovd/1` (README) so the DeepStream side and the Python runtimes do not care which one built the engine. `config.manifest` writes it into `manifest.json` (export.py for every build, `tools/manifest.py` for older engines); a change to the I/O changes the contract version. SAM3 specifics:
 
 - **Input** `pixel_values` fp32 `[B,3,S,S]` (fp16 inside; engines exported before 2026-11-12 took fp16 and give no detections in DeepStream), RGB, resized straight to S x S (no letterbox), `(x - 127.5) / 127.5` (nvinfer: `net-scale-factor=1/127.5`, `offsets=127.5`). S is square and a multiple of 14.
 - **Output** `detections` fp16 `[B,N,6]` = `x1 y1 x2 y2 score cls_id`, in pixels of the S x S input (the parser rescales). N = classes x 200 (set-classes), K_MAX x 200 (open-text) or 3 x points (prompt-free); `cls_id = i // 200` is the class slot. Boxes are clamped to the frame.
@@ -66,7 +66,7 @@ SAM3 (`Sam3Model`/`Sam3Processor` from `transformers`) is decomposed into ONNX-t
 - `Sam3Wrapper` (set-classes) bakes N classes as ONNX constants and calls `DynamicVisionDecoderWrapper` with them. The class slots fold into the batch axis: the ViT runs once, its outputs are repeated to `B*N` rows (row `b*N+i` = image b x class i), the DETR decoder runs once over all rows, then reshapes back to `[B, N*Q, ...]` (class-major). Decoder FLOPs and activation memory scale with N; there is no per-class graph unroll.
 - `PromptFreeWrapper`: the detector's ViT + the SAM3 tracker's neck / prompt encoder / mask decoder (`tracker_model`/`tracker_neck`, which `Sam3Model` drops; loaded with `Sam3TrackerModel.from_pretrained`). The point embeddings of the fixed grid (`--grid-stride`) are constants; all 3 masks of every point are returned at the decoder's resolution (keeping only the best one at 36 x 36 dropped recall 0.62 -> 0.35 at the same latency). Box = extent of the mask, score = predicted IoU, cls_id 0. Batch 1 static, no DeepStream pipeline, no golden. The raw output must be post-processed on the host (`test/infer_prompt_free.py: postprocess`, also imported by `eval_prompt_free.py` and `research/prompt_free_levers.py`); do not filter on score. Measurements: `research/NOTES.md` section 6.
 - Precision: TensorRT 11 is strongly typed, so the FP32 graph is exported and converted with `onnx_to_fp16` (outputs and text inputs become fp16, `pixel_values` stays fp32 with a `Cast` behind it because `nvinfer` only writes float32 images); `trtexec` gets `--stronglyTyped`. `research/NOTES.md` section 1.
-- `generate_ds_config` writes the `config_infer.txt` + `labels.txt` next to a set-classes engine.
+- `generate_ds_config` writes the `config_infer.txt` + `labels.txt` next to a set-classes engine (used by `deepstream/` here); `config.write_manifest` writes `manifest.json` next to every engine (used by deepstream-ovd).
 
 ### The two imgsz != 1008 box fixes
 

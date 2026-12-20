@@ -29,7 +29,43 @@ cd deepstream && ../.venv/bin/python ds9_set_classes.py                # or ds9_
 
 Each mode has an export config in `configs/` (imgsz, fix, batch, classes or class slots, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. The pipelines point at these configs and take the engine's imgsz from them. Also needed: TensorRT (`trtexec`), CUDA, `ffmpeg`. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported. Configs, a stock DeepStream install, hot-swapping prompts and testing without cameras: **[deepstream/GUIDE.md](deepstream/GUIDE.md)**.
 
-Every engine has the same interface: input `pixel_values` fp32 `[B,3,S,S]` (RGB, plain resize, `(x - 127.5) / 127.5`); outputs `detections` fp16 `[B,N,6]` = `x1 y1 x2 y2 score cls_id` in input pixels and `masks` fp16 `[B,N,h,w]` probabilities (36x36; 120x120 for prompt-free at 420).
+Every engine follows the engine contract `ovd/1` below and its folder holds a `manifest.json` that fills it in (written by `export.py`; `tools/manifest.py <config> [--set ...]` writes one for an engine built before it existed, without rebuilding).
+
+## Engine contract `ovd/1`
+
+A model-neutral description of an open-vocabulary detection or segmentation engine, so that one DeepStream pipeline can run any model exported to it (SAM3 here; Grounding DINO, YOLOE and others can be exported to the same contract). An engine folder holds the TensorRT engine(s) and `manifest.json`:
+
+```json
+{
+  "contract": "ovd/1",
+  "model": "sam3",
+  "engine": "sam3.engine",
+  "input": {"name": "pixel_values", "size": 420, "color": "RGB", "resize": "stretch", "mean": 127.5, "scale": 0.00784313725490196},
+  "outputs": {"detections": "detections", "masks": "masks"},
+  "max_batch": 16,
+  "classes": {"mode": "baked", "labels": ["car", "truck"]},
+  "source": {"exporter": "SAM3-Edge export.py", "mode": "set-classes", "checkpoint": "facebook/sam3", "fix": true, "prune": []}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `contract` | `ovd/1` |
+| `model` | free name of the model family (`sam3`, ...) |
+| `engine` | the engine that runs on images, relative to the folder |
+| `input` | the image input: tensor `name`, fp32 `[B,3,size,size]` (square), `color` `RGB`, `resize` `stretch` (plain resize to size x size, no letterbox), value fed = `(pixel - mean) * scale` on 0-255 pixels (nvinfer: `net-scale-factor = scale`, `offsets = mean`) |
+| `outputs.detections` | `[B,N,6]` fp16 or fp32 = `x1 y1 x2 y2 score class`, in pixels of the size x size input, clamped to it; `class` is the class slot (index into `labels`, or the text slot); a row with score 0 is empty |
+| `outputs.masks` | optional, `[B,N,h,w]` fp16 or fp32 probabilities in [0,1]; row i belongs to detection row i and covers the whole input image (not the box) |
+| `max_batch` | largest batch of the engine's profile (cameras per `nvinfer`) |
+| `classes.mode` | `baked`, `text` or `none` |
+| `classes.labels` | `baked`: the class names, in slot order |
+| `classes.k_max`, `max_len`, `dim` | `text`: class slots per image, tokens per class, feature size |
+| `classes.inputs` | `text`: the engine's extra inputs `features` fp16 `[B,k_max,max_len,dim]` and `mask` bool `[B,k_max,max_len]` (a slot with an all-false mask is unused and scores 0) |
+| `classes.text_encoder` | `text`: `engine` (relative to the folder), `tokenizer` (a Hugging Face tokenizer: repo id or local folder; padded and truncated to `max_len`), `inputs.ids`/`inputs.mask` int64 `[B,max_len]`, `outputs.features` fp16 `[B,max_len,dim]` / `outputs.mask` bool `[B,max_len]` |
+| `postprocess` | `host`: the raw output needs a host post-process and no DeepStream pipeline runs it (`classes.mode` `none`) |
+| `source` | how the engine was made; informational |
+
+Here: set-classes engines are `baked` (N = classes x 200, 36 x 36 masks), open-text is `text` (`vision_decoder.engine` + `text_encoder.engine`, N = k_max x 200), prompt-free is `none` + `postprocess: host` (N = 3 x points, masks at imgsz / 14 x 4).
 
 ## How it works
 
@@ -73,7 +109,7 @@ SAM3-Edge/
 ├── configs/         # export configs: set_classes.txt, open_text.txt, prompt_free.txt
 ├── prune.py         # find the ViT sub-blocks a config can do without, write <config>_pruned.txt, build it
 ├── deepstream/      # pipelines, configs, the nvinfer plugin source, GUIDE.md, trt11/ (DeepStream 9.2 for TensorRT 11 + Python 3.14)
-├── tools/           # compare.py (engines on COCO val2017: AP, per-object diff, paired bootstrap), vis.py (diff panels), bench.py (TensorRT timing)
+├── tools/           # compare.py (engines on COCO val2017: AP, per-object diff, paired bootstrap), vis.py (diff panels), bench.py (TensorRT timing), manifest.py (manifest.json for an existing engine)
 ├── test/            # golden check of an engine, prompt-free inference and COCO recall, fake RTSP cameras
 ├── research/        # NOTES.md (what was tried and measured, and why) and the experiments behind it: box_fix/, window/, prune/
 └── weight/, output/ # engines and videos (not in git)
