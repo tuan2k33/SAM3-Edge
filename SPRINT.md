@@ -2,7 +2,7 @@
 
 ## Doing
 - 2026-12-20: DeepStream side moved to deepstream-ovd (history kept with filter-repo; private repo for now); this repo is the exporter. Modes renamed to the contract's class modes (`baked`, `text`), configs, engine folders and manifests with them. Prompt-free parked in `research/prompt_free/`. `export.py` no longer writes `config_infer.txt`/`labels.txt`. `research/` slimmed: raw per-run results of `box_fix/`, `window/`, `prune/` consolidated into CSV files.
-- 2026-12-20: masks fixed (parser resamples over the exact box, mask head gained the stock prompt cross-attention; `research/NOTES.md` section 12) and SAM3 profiled block by block (section 13). Only `weight/sam3_420_baked_person` is rebuilt with the cross-attention.
+- 2026-12-20: masks fixed (parser resamples over the exact box, mask head gained the stock prompt cross-attention; `research/NOTES.md` section 12) and SAM3 profiled block by block (section 13). `weight/sam3_420_baked_person` and `weight/sam3_420_baked_car_truck` are rebuilt with the cross-attention (car_truck vs the old engine, COCO val2017 300 images: AP@0.5 car 0.542, truck 0.500, every box and score identical); `sam3_420_text` is not yet.
 - ViT window / RoPE study finished and shipped as `fix = true` (`research/NOTES.md` sections 7 and 10); 420 engines re-exported.
 
 ## Decisions for the user
@@ -11,7 +11,7 @@
 - Decided 2026-12-20: modes named after the contract (`baked`, `text`); prompt-free parked as research (not on the contract); DeepStream in its own repo; live class changes only in `text` mode.
 
 ## Next
-- Re-export `sam3_420_baked_car_truck` and `sam3_420_text` (they lack the prompt cross-attention), then check their masks in deepstream-ovd; also measure the CPU side of masks there (copy to host, parser resample, nvdsosd), which the profile did not cover.
+- Re-export `sam3_420_text` (it lacks the prompt cross-attention; `output/reexport/text_check.py` compares old vs new features, boxes and masks), then check the masks of it and of the rebuilt car_truck engine in deepstream-ovd, over fake RTSP too (`../deepstream-ovd/output/rtsp_baked.txt`, `rtsp_text.txt`); also measure the CPU side of masks there (copy to host, parser resample, nvdsosd), which the profile did not cover.
 - Speed, from the profile (ViT 61-78% of TensorRT time, DETR decoder 13-19%, mask head 3-6%): check whether TensorRT drops the box head of decoder layers 1-5 (`_decode` computes all 6, keeps the last) and try computing only the last; CUDA graphs for the decoder's ~485 small kernels; lighter ViT (prune.py, distillation; INT8 needs the user's decision, it breaks the FP16 rule).
 - A second exporter on the contract (YOLOE or Grounding DINO) belongs in its own repo; deepstream-ovd tracks it.
 - `prune.py`: written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
