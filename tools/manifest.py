@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Write manifest.json (contract ovd/1) into an engine folder that already exists, without rebuilding it; export.py writes it for new builds.
-The engine is checked against the export config first: input size, max batch and, for set-classes, the number of class slots.
+The engine is checked against the export config first: input size, max batch and, for baked, the number of class slots.
 
-    python3 tools/manifest.py configs/set_classes.txt --set classes=car,truck
-    python3 tools/manifest.py configs/open_text.txt [--output-dir weight/sam3_420_open-text]
+    python3 tools/manifest.py configs/baked.txt --set classes=car,truck
+    python3 tools/manifest.py configs/text.txt [--output-dir weight/sam3_420_text]
 """
 import argparse
 import os
@@ -43,14 +43,10 @@ def main():
     shape, mx = io[m["input"]["name"]]
     assert shape[-2:] == (S, S), f"{engine} takes {shape[-2:]}, the config says imgsz = {S}"
     assert mx[0] == B, f"{engine} has max batch {mx[0]}, the config says max_batch = {B}"
-    if cfg["mode"] == "set-classes":
+    if cfg["mode"] == "baked":
         n = io["detections"][0][1]
         assert n == len(cfg["classes"]) * 200, f"{engine} has {n} detection rows, not {len(cfg['classes'])} classes x 200"
-        labels = os.path.join(out_dir, "labels.txt")
-        if os.path.exists(labels):
-            have = [l.strip() for l in open(labels) if l.strip()]
-            assert have == cfg["classes"], f"{labels} lists {have}, the config says {cfg['classes']}"
-    if cfg["mode"] == "open-text":
+    if cfg["mode"] == "text":
         assert io["text_features"][1][1] == cfg["k_max"], f"{engine} has {io['text_features'][1][1]} class slots, the config says k_max = {cfg['k_max']}"
         text = os.path.join(out_dir, m["classes"]["text_encoder"]["engine"])
         assert os.path.exists(text), f"no text encoder at {text}"

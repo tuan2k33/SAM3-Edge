@@ -1,4 +1,4 @@
-"""Eager FP16 set-classes forward (person, car, dog, cup) on the first N COCO val2017 images that hold one of them; keeps for every detection with
+"""Eager FP16 baked forward (person, car, dog, cup) on the first N COCO val2017 images that hold one of them; keeps for every detection with
 score >= 0.3 after the parser's per-class NMS 0.6: the box (pixels of a 420 frame), score, class, the engine's 36 x 36 mask and the full-resolution
 mask (before the 36 x 36 resize) resized to the 420 frame, as packed bits. Fresh process per run (stale ViT windows, CLAUDE.md).
 

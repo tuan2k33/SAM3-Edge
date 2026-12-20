@@ -1,7 +1,7 @@
-"""Eager FP16 cost of every block of the set-classes forward (export.py Sam3Wrapper, fix = true): each block is run on its own, on the inputs it gets
+"""Eager FP16 cost of every block of the baked forward (export.py Sam3Wrapper, fix = true): each block is run on its own, on the inputs it gets
 in the full forward, and timed with CUDA events (median of --iters after --warmup); peak = the GPU memory the block allocates on top of what is
 already held (its activations and outputs); FLOPs from torch.utils.flop_counter (matmul, conv, SDPA; 2 per multiply-add). The text encoder
-(open-text only) is timed at K prompts. One imgsz per process (the ViT windows are set per grid).
+(text mode only) is timed at K prompts. One imgsz per process (the ViT windows are set per grid).
 
     python research/profile/eager.py --imgsz 420 --cases 1x1 1x4 4x1 [--iters 20]
     -> research/profile/eager_<imgsz>.json"""

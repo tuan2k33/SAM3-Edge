@@ -6,9 +6,9 @@ config's imgsz and fix setting, eager FP16, and compared with the unpruned model
 box over 0.5 and the best box of the same class at IoU >= 0.5. Blocks are then added in that order, least harmful first, as long as the mean
 score drop of the same objects stays under --max-drop, no reference box is gone and no box over 0.5 appears where the reference had none.
 The list goes into <config>_pruned.txt (the original is left alone; the diff is printed), then export.py builds it and both engines are timed.
-The classes are those of the config (set-classes) or --classes (open-text). Not for prompt-free.
+The classes are those of the config (baked) or --classes (text).
 
-    python prune.py configs/set_classes.txt --images DIR [--n 40] [--max-drop 0.02] [--classes person car] [--no-build]
+    python prune.py configs/baked.txt --images DIR [--n 40] [--max-drop 0.02] [--classes person car] [--no-build]
 """
 import argparse, difflib, glob, json, os, subprocess, sys
 
@@ -89,14 +89,13 @@ def main():
     ap.add_argument("config"); ap.add_argument("--images", required=True); ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--max-drop", type=float, default=0.02, help="largest mean score drop of the same object")
     ap.add_argument("--patience", type=int, default=6, help="stop after this many rejected blocks in a row")
-    ap.add_argument("--classes", nargs="+", help="open-text: the classes to rank on; set-classes: default the config's")
+    ap.add_argument("--classes", nargs="+", help="text: the classes to rank on; baked: default the config's")
     ap.add_argument("--no-build", action="store_true"); ap.add_argument("--search-out", help=argparse.SUPPRESS)
     a = ap.parse_args()
     cfg = config.read(a.config)
-    assert cfg["mode"] != "prompt-free", "prune.py is for set-classes and open-text"
     assert not cfg["prune"], f"{a.config} already has a prune list: start from the unpruned config"
     classes = a.classes or cfg["classes"]
-    assert classes, "open-text needs --classes to rank on"
+    assert classes, "text needs --classes to rank on"
     if a.search_out:
         return search(a, cfg, classes, a.search_out)
 
@@ -110,7 +109,7 @@ def main():
     prune = ", ".join(f"{attr}:{k}" for attr, k in res["chosen"])
     old = open(a.config).read().splitlines(keepends=True)
     keys = {"prune": prune}
-    if cfg["mode"] == "set-classes": keys["classes"] = ", ".join(classes)
+    if cfg["mode"] == "baked": keys["classes"] = ", ".join(classes)
     new = [f"{l.split('=')[0].strip()} = {keys.pop(l.split('=')[0].strip())}\n" if l.split("=")[0].strip() in keys else l for l in old]
     new += [f"{k} = {v}\n" for k, v in keys.items()]
     open(new_cfg, "w").writelines(new)
@@ -128,7 +127,7 @@ def main():
     engines = []
     for path in (a.config, new_cfg):
         d = config.engine_dir(config.read(path))
-        e = os.path.join(d, "sam3.engine" if cfg["mode"] == "set-classes" else "vision_decoder.engine")
+        e = os.path.join(d, "sam3.engine" if cfg["mode"] == "baked" else "vision_decoder.engine")
         if os.path.exists(e): engines.append(e)
         else: print(f"[prune] no engine at {e}: build it with export.py {path} to compare speed")
     bench.bench_cool(engines, [1] + ([4] if cfg["max_batch"] >= 4 else []), 1, 62)

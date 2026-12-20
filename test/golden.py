@@ -1,7 +1,7 @@
-"""Golden detections of a set-classes engine, to check refactors against. Images: test/bus.jpg, the first 8 coco128 images (test/data/coco128) and the first 60 of COCO val2017 (the images.cocodataset.org zip, $VAL2017_ZIP).
+"""Golden detections of a baked engine, to check refactors against. Images: test/bus.jpg, the first 8 coco128 images (test/data/coco128) and the first 60 of COCO val2017 (the images.cocodataset.org zip, $VAL2017_ZIP).
 Input contract: RGB, resized straight to imgsz x imgsz, (x - 127.5) / 127.5, fp32 [1,3,S,S]. Output contract: `detections` fp16 [N,6] = x1 y1 x2 y2 score cls_id in input pixels.
 
-    python test/golden.py save  weight/sam3_420_set-classes_person/sam3.engine 420 test/golden/person_420.npz
+    python test/golden.py save  weight/sam3_420_baked_person/sam3.engine 420 test/golden/person_420.npz
     python test/golden.py check weight/<new>/sam3.engine 420 test/golden/person_420.npz   # exit 1 if a golden box (score >= 0.5) is lost, or the median IoU / the p95 score drift get worse than a plain rebuild
 """
 import glob, os, sys, zipfile
@@ -10,7 +10,7 @@ import cv2, numpy as np, tensorrt as trt, torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 THR_KEEP, THR_MUST, IOU_MIN, SCORE_TOL, IOU_MEDIAN, DRIFT_P95 = 0.3, 0.5, 0.7, 0.25, 0.98, 0.05
-VAL2017 = os.environ.get("VAL2017_ZIP", "/mnt/c/Dev/projects/ModelEdge/Detector/data/coco/val2017.zip")
+VAL2017 = os.environ.get("VAL2017_ZIP", os.path.join(HERE, "data", "coco", "val2017.zip"))
 N_VAL = 60
 
 

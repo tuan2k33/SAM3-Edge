@@ -1,28 +1,23 @@
 #!/usr/bin/env python3
 """
-SAM3 (facebook/sam3) -> ONNX -> TensorRT engine, one script for every mode; every engine outputs detections AND masks. Everything comes from an
-export config (configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the two
+SAM3 (facebook/sam3) -> ONNX -> TensorRT engine; every engine outputs detections AND masks. Everything comes from an export config
+(configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the two
 decoder box patches, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
 exports stock SAM3 for comparison (_stock folder). A non-empty prune list (attention:N, mlp:N; written by prune.py) leaves those ViT sub-blocks out
-(_pruned folder).
+(_pruned folder). The modes are the class modes of the engine contract ovd/1 (README); every engine folder gets manifest.json, read by deepstream-ovd.
 
-  mode = set-classes   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
-                         -> weight/sam3_{imgsz}_set-classes_{classes}/sam3.{onnx,engine} (+ config_infer.txt, labels.txt for nvinfer)
-
-Every engine folder also gets manifest.json: the engine contract ovd/1 (README) filled in for that engine, read by deepstream-ovd.
-  mode = open-text     the prompt is a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
-                         (k_max class slots per image; unused slots have an all-False text_mask and score 0)
-                         -> weight/sam3_{imgsz}_open-text/{text_encoder,vision_decoder}.{onnx,engine}
-  mode = prompt-free   no text, no class: the SAM3 tracker segments everything from a grid of points (grid_stride), batch 1, class-less (cls_id 0, score = predicted IoU);
-                         3 masks per point, masks at the decoder's size: detections [1,3P,6], masks [1,3P,S/14*4,S/14*4]
-                         -> weight/sam3_{imgsz}_prompt-free/sam3.{onnx,engine}
+  mode = baked   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
+                   -> weight/sam3_{imgsz}_baked_{classes}/sam3.{onnx,engine}
+  mode = text    the classes are a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
+                   (k_max class slots per image; unused slots have an all-False text_mask and score 0)
+                   -> weight/sam3_{imgsz}_text/{text_encoder,vision_decoder}.{onnx,engine}
 
 Input pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [B,K*200,6] = x1 y1 x2 y2 score cls_id (cls_id = class slot), masks [B,K*200,36,36] probabilities.
 The row of query q of class slot k is k*200 + q.
 
 Usage:
-    python3 export.py configs/set_classes.txt --set classes=truck,car
-    python3 export.py configs/open_text.txt [--set imgsz=588] [--skip-trt] [--output-dir DIR]
+    python3 export.py configs/baked.txt --set classes=truck,car
+    python3 export.py configs/text.txt [--set imgsz=588] [--skip-trt] [--output-dir DIR]
 """
 import argparse
 import ctypes
@@ -48,7 +43,6 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 Q = 200
 CTX_LEN = 32
 MASK_SIZE = 36
-PATCH = 14
 
 
 PRUNE_VIT = ()
@@ -266,7 +260,7 @@ class DynamicVisionDecoderWrapper(nn.Module):
 
 
 class Sam3Wrapper(nn.Module):
-    """set-classes: the text features of the N classes are ONNX constants, so the engine takes only the image: pixel_values -> detections, masks."""
+    """baked: the text features of the N classes are ONNX constants, so the engine takes only the image: pixel_values -> detections, masks."""
 
     def __init__(self, sam3, text_embeds_all, attn_masks_all, imgsz):
         super().__init__()
@@ -277,56 +271,6 @@ class Sam3Wrapper(nn.Module):
     def forward(self, pixel_values):
         B = pixel_values.shape[0]
         return self.core(pixel_values, self.text_feat_all.unsqueeze(0).expand(B, -1, -1, -1), self.text_mask_all.unsqueeze(0).expand(B, -1, -1))
-
-
-class PromptFreeWrapper(nn.Module):
-    """pixel_values [1,3,S,S] -> detections [1,N,6] (x1 y1 x2 y2 score cls_id = 0, pixels; box = the mask's extent, score = the tracker's predicted IoU)
-    + masks [1,N,mask_size,mask_size] probabilities. The SAM3 tracker segments everything: one point per `stride` patches goes through its prompt encoder and
-    mask decoder (P = (S/14/stride)^2 points, their prompt embeddings are constants). all_masks keeps the 3 masks of every point (N = 3P), otherwise the best
-    one (N = P). No NMS: overlapping masks are for the consumer to suppress.
-    Batch 1: the mask decoder repeats the sparse prompts per image. The ViT is the detector's (shared in the checkpoint), the neck is the tracker's own."""
-
-    def __init__(self, tracker, device, imgsz, stride, all_masks=False, mask_size=MASK_SIZE):
-        super().__init__()
-        self.S, self.all_masks, self.mask_size = imgsz, all_masks, mask_size
-        self.enc = _VisionEncoder(types.SimpleNamespace(vision_encoder=tracker.vision_encoder), device, imgsz)
-        md, pe = tracker.mask_decoder, tracker.prompt_encoder
-        self.conv_s0, self.conv_s1, self.mask_decoder = md.conv_s0, md.conv_s1, md
-        self.register_buffer("no_memory", tracker.no_memory_embedding.detach().view(1, -1, 1, 1))
-        G = imgsz // 14
-        pe.image_embedding_size, pe.input_image_size = (G, G), imgsz
-        self.register_buffer("pos", tracker.get_image_wide_positional_embeddings().detach())
-        c = torch.arange(stride // 2, G, stride)
-        ys, xs = torch.meshgrid(c, c, indexing="ij")
-        pts = (torch.stack([xs, ys], -1).reshape(1, -1, 1, 2).float() * 14 + 6.5).to(device)
-        with torch.no_grad():
-            sparse, dense = pe(input_points=pts, input_labels=torch.ones(1, pts.shape[1], 1, dtype=torch.int, device=device), input_boxes=None, input_masks=None)
-        self.register_buffer("sparse", sparse.detach()); self.register_buffer("dense", dense.detach())
-        self.register_buffer("scale", torch.tensor(float(imgsz)))
-
-    def forward(self, pixel_values):
-        fpn, _ = self.enc._encode(pixel_values)
-        masks, iou, _, _ = self.mask_decoder(
-            image_embeddings=fpn[2] + self.no_memory, image_positional_embeddings=self.pos, sparse_prompt_embeddings=self.sparse,
-            dense_prompt_embeddings=self.dense, multimask_output=True, high_resolution_features=[self.conv_s0(fpn[0]), self.conv_s1(fpn[1])])
-        h, w = masks.shape[-2:]
-        if self.all_masks:
-            m, score = masks.flatten(1, 2), iou.flatten(1, 2)
-        else:
-            best = iou.argmax(-1, keepdim=True)
-            m = masks.gather(2, best[..., None, None].expand(-1, -1, 1, h, w))[:, :, 0]
-            score = iou.gather(2, best)[..., 0]
-        inside = m > 0
-        cols, rows = inside.any(2), inside.any(3)
-        ix, iy = torch.arange(w, device=m.device).float(), torch.arange(h, device=m.device).float()
-        big = float(max(h, w))
-        x1, x2 = torch.where(cols, ix, big).amin(-1), torch.where(cols, ix + 1, -1.0).amax(-1)
-        y1, y2 = torch.where(rows, iy, big).amin(-1), torch.where(rows, iy + 1, -1.0).amax(-1)
-        valid = cols.any(-1)
-        box = torch.stack([x1 / w, y1 / h, x2 / w, y2 / h], -1).clamp(0, 1) * self.scale
-        det = torch.cat([box, (score * valid)[..., None], torch.zeros_like(score)[..., None]], -1)
-        ms = self.mask_size
-        return det, F.interpolate(m.flatten(0, 1)[:, None], size=(ms, ms), mode="bilinear").sigmoid().view(1, -1, ms, ms)
 
 
 class TextEncoderWrapper(nn.Module):
@@ -386,62 +330,6 @@ def onnx_to_fp16(fp32_path, fp16_path):
     print(f"[FP16] {fp16_path}  ({os.path.getsize(fp16_path)/1e6:.0f} MB, {time.perf_counter()-t0:.0f}s)")
 
 
-def generate_ds_config(classes, engine_path, Hm, Wm):
-    config_dir = os.path.dirname(os.path.abspath(engine_path))
-    os.makedirs(config_dir, exist_ok=True)
-
-    nc = len(classes)
-    N  = nc * Q
-
-    labels_path = os.path.join(config_dir, "labels.txt")
-    with open(labels_path, "w") as f:
-        f.write("\n".join(classes) + "\n")
-
-    lib_path = os.path.join(ROOT, "deepstream", "libnvdsinfer_sam3.so")
-    class_attrs = "\n".join(
-        f"[class-attrs-{i}]\npre-cluster-threshold=0.3" for i in range(nc)
-    )
-
-    output_blob_names = "detections;masks"
-    blob_comment      = f"# detections [{N},6] fp16  masks [{N},{Hm},{Wm}] fp16"
-    parser_line       = "parse-bbox-instance-mask-func-name=NvDsInferParseSAM3Full"
-
-    config_path = os.path.join(config_dir, "config_infer.txt")
-    with open(config_path, "w") as f:
-        f.write(f"""\
-[property]
-gpu-id=0
-
-model-engine-file={os.path.abspath(engine_path)}
-labelfile-path={labels_path}
-num-detected-classes={nc}
-batch-size=4
-
-net-scale-factor=0.00784313725490196
-offsets=127.5;127.5;127.5
-model-color-format=0
-
-network-mode=2
-process-mode=1
-network-type=3
-segmentation-threshold=0.5
-cluster-mode=4
-gie-unique-id=3
-
-{blob_comment}
-output-blob-names={output_blob_names}
-
-{parser_line}
-custom-lib-path={lib_path}
-
-[class-attrs-all]
-topk={N}
-
-{class_attrs}
-""")
-    print(f"[Config] {config_dir}/config_infer.txt  ({nc} classes, N={N})")
-
-
 def run_trtexec(onnx_path, engine_path, shapes, extra_args=()):
     """shapes: {input_name: (min, opt, max)}, each an 'AxBxC' string. Strongly typed: the precision is the ONNX dtype (see onnx_to_fp16)."""
     cmd = ["trtexec", f"--onnx={onnx_path}", f"--saveEngine={engine_path}", "--stronglyTyped"]
@@ -487,8 +375,8 @@ def load(args):
     return model, processor
 
 
-def export_set_classes(args):
-    assert args.classes, "set-classes needs classes (in the config or --set classes=a,b)"
+def export_baked(args):
+    assert args.classes, "baked needs classes (in the config or --set classes=a,b)"
     out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
@@ -499,7 +387,7 @@ def export_set_classes(args):
     dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
     with torch.no_grad():
         detections, masks = wrapper(dummy)
-    nc, (Hm, Wm) = len(args.classes), masks.shape[2:]
+    nc = len(args.classes)
     print(f"[Check] detections {tuple(detections.shape)} expect [1,{nc * Q},6]; masks {tuple(masks.shape)}; "
           f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
     export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
@@ -509,14 +397,13 @@ def export_set_classes(args):
     onnx_to_fp16(onnx_path, onnx_path)
     free_memory()
 
-    generate_ds_config(args.classes, engine_path, Hm, Wm)
     config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
         S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
 
 
-def export_open_text(args):
+def export_text(args):
     out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     model, processor = load(args)
@@ -563,31 +450,9 @@ def export_open_text(args):
                      "text_mask": (f"1x{K}x32", f"{B}x{K}x32", f"{B}x{K}x32")}, extra)
 
 
-def export_prompt_free(args):
-    from transformers.models.sam3_tracker import Sam3TrackerModel
-    out_dir = args.output_dir or config.engine_dir(args.cfg)
-    os.makedirs(out_dir, exist_ok=True)
-    onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
-    print(f"[Load] {args.checkpoint} (tracker) ...")
-    tracker = Sam3TrackerModel.from_pretrained(args.checkpoint, token=os.environ.get("HF_TOKEN")).float().to(args.device).eval()
-    wrapper = PromptFreeWrapper(tracker, args.device, args.imgsz, args.grid_stride, all_masks=True, mask_size=args.imgsz // PATCH * 4).to(args.device).eval()
-    dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
-    with torch.no_grad():
-        detections, masks = wrapper(dummy)
-    print(f"[Check] detections {tuple(detections.shape)} masks {tuple(masks.shape)}; scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]")
-    export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"], None, args.opset)
-    del wrapper, tracker, detections, masks
-    free_memory()
-    onnx_to_fp16(onnx_path, onnx_path)
-    free_memory()
-    config.write_manifest(args.cfg, out_dir)
-    if not args.skip_trt:
-        run_trtexec(onnx_path, engine_path, {}, shlex.split(args.trt_args))
-
-
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("config", help="export config, e.g. configs/set_classes.txt")
+    p.add_argument("config", help="export config, e.g. configs/baked.txt")
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a key of [export], e.g. --set classes=truck,car --set fix=false")
     p.add_argument("--skip-trt", action="store_true", help="only write the ONNX files")
     p.add_argument("--output-dir", help="default: weight/sam3_{imgsz}_{mode}[_{classes}][_pruned][_stock]/")
@@ -603,8 +468,7 @@ def main():
     PRUNE_VIT = args.prune
     if not args.fix:
         print("[Config] fix = false: stock SAM3 (no box patches, 24-patch windows padded, global RoPE squeezed into the trained span)")
-    assert not (PRUNE_VIT and args.mode == "prompt-free"), "prune is for set-classes and open-text"
-    {"set-classes": export_set_classes, "open-text": export_open_text, "prompt-free": export_prompt_free}[args.mode](args)
+    {"baked": export_baked, "text": export_text}[args.mode](args)
 
 
 if __name__ == "__main__":

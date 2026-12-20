@@ -1,8 +1,8 @@
-"""Masks of set-classes `person` engines against COCO ground truth, through the old and the new DeepStream parser crop (both re-implemented here
+"""Masks of baked `person` engines against COCO ground truth, through the old and the new DeepStream parser crop (both re-implemented here
 exactly as in nvdsparsebbox_sam3.cpp, then resized into the box like nvdsosd). Same images as run.py (first 200 of COCO val2017 holding
 person/car/dog/cup), score >= 0.3, per-class NMS 0.6, pairs matched by box IoU >= 0.5, all in the S x S frame.
 
-    python research/mask_fix/engine_masks.py <engine without prompt_cross_attn> weight/sam3_420_set-classes_person/sam3.engine
+    python research/mask_fix/engine_masks.py <engine without prompt_cross_attn> weight/sam3_420_baked_person/sam3.engine
 
 Variants: m36 = the 36 x 36 image-wide mask resized to the frame; old = cells floor(x1)..ceil(x2) stretched into the box (parser before 2026-12-20);
 new = the 36 x 36 mask resampled bilinearly over the exact box at ceil(box size in cells x f), then stretched into the box; the parser since
