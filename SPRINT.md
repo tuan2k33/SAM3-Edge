@@ -20,6 +20,3 @@
 - Waiting: `prune.py` (the lighter-ViT lever), written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
 - Idea, not started: evaluate stock vs `fix = true` on SA-Co/Gold (SAM3's own benchmark, more complete labels than COCO); read its license and access terms first.
 - Plan for other repos: a second exporter on the contract (Grounding DINO, Apache-2.0) in its own `<Model>-Edge` repo; deepstream-ovd tracks it. YOLOE dropped (AGPL-3.0).
-
-## Sprint: INT8 (on hold)
-- Waiting for the user: INT8 breaks the FP16 rule. Scope when it starts: which blocks (ViT first, 61-78% of the time), calibration set, accuracy budget against FP16 with `tools/compare.py engines`.
