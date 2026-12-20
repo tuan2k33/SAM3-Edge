@@ -43,7 +43,7 @@ pyc() { "$PY" -c "import sysconfig, pybind11; $1"; }
 SP=$(pyc 'print(sysconfig.get_paths()["purelib"])')
 rm -rf "$SP/pyservicemaker" && cp -r "$B/build/pysm/pyservicemaker" "$SP/"
 
-g++ -shared -fPIC -O2 -std=c++20 -o "$ROOT/deepstream/libnvdsinfer_sam3.so" "$ROOT/deepstream/nvdsparsebbox_sam3.cpp" -I"$D/includes" -I/usr/local/cuda/include
+g++ -shared -fPIC -O2 -std=c++17 -o "$ROOT/deepstream/libnvdsinfer_sam3.so" "$ROOT/deepstream/nvdsparsebbox_sam3.cpp" -I"$D/includes" -I/usr/local/cuda/include
 
 cd "$ROOT" && source deepstream/env_local.sh && rm -f "$GST_REGISTRY"
 ldd -r "$D/lib/libnvds_infer.so" "$D/lib/libnvds_nvmultiobjecttracker.so" | grep -E "not found|undefined" && exit 1
