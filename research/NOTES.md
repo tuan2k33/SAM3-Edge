@@ -517,4 +517,26 @@ Timing (`tools/bench_slots.py`, ms per execution, 420, GPU cooled, laptop drift 
 
 AP@0.5 on COCO val2017 `person` (300 images): baked 0.666, text 0.665, compact 0.664 (no loss).
 
-Why dropped: the data-dependent shapes make the engine synchronise the host (`trtexec --useCudaGraph` fails with "cuStreamSynchronize ... while capturing"), take the DETR part out of Myelin's static fusion, and the gather/scatter costs more than a slot saves (22-26% slower at 5 slots, still 8-13% slower than `baked` at 1). A zero-row batch also fails in TensorRT, needing a forced slot 0. The split-engine direction covers the same need.
+Why dropped: the data-dependent shapes make the engine synchronise the host (`trtexec --useCudaGraph` fails with "cuStreamSynchronize ... while capturing"), take the DETR part out of Myelin's static fusion, and the gather/scatter costs more than a slot saves (22-26% slower at 5 slots, still 8-13% slower than `baked` at 1). A zero-row batch also fails in TensorRT, needing a forced slot 0. The split-engine direction (section 12) covers the same need.
+
+## 12. `text` as split engines (2026-12-21)
+
+**Verdict: shipped, `text` = contract `ovd/2`** (backbone, head, text encoder; the one-engine `text`/`ovd/1` export was removed, commit `d897e54` has it). The model is cut where the image features end: `vit.engine` (`pixel_values` -> `fpn0-2`, once per image), `head.engine` (DETR encoder + decoder + mask head over rows = (image, class) pairs, 5.7 ms per row at 420 on the RTX 3050 Ti), `text_encoder.engine`. The host repeats each image's features once per class that camera uses, so only classes in use cost anything and each camera has its own; a class change needs no engine reload.
+
+Why: the one-engine `text` had `k_max` = 5 slots always computed (about 100 ms at batch 1 whatever the use) and, in `nvinfer`, a class change reloaded the 968 MB engine (11-15 s stall, wrong labels for ~4 s, no frames for ~17 s). The prototype in deepstream-ovd (`nvinfer` runs `vit.engine`, a Python probe runs `head.engine` on the GPU tensors of the output meta, a CUDA graph per row count) measured on 2 file cameras, interval 2: 45 fps total with masks, 51 without, against ~29 for the single engine; a class change took 0.2 s for classes seen before and 6.6 s for new ones (the 711 MB text encoder is loaded on demand), with no stall and no wrong label.
+
+Checks (420, FP16): the unsplit PyTorch forward and backbone + head over rows are bit-identical (`tools/check_split.py`: max abs difference 0 in boxes, scores and masks over 6 COCO images x 3 prompts). Engines against PyTorch on rows with score > 0.3: box 0.22 px, score 0.009, mask 0.009 (all rows incl. junk queries: 367 px on a near-zero-score row, no meaning). Text encoder engine against PyTorch: features max abs 0.015, mask equal. COCO val2017 `person`, 300 images (`tools/compare.py engines`): baked 0.666, old single `text` 0.665, split `text` 0.664 (AP@0.5 minus the single engine -0.001, paired bootstrap 95% [-0.009, +0.005]; same objects: mean score change +0.000, 0 gone, 1 new real).
+
+Head memory (`tools/bench_head.py`): the execution context asks for the scratch of the **largest profile shape**, not of the rows used: the engine built for `max_rows` 20 needs 962 MiB (978 MiB measured) even at R = 1, which was the "711 MB fixed" of the prototype. Memory follows `max_rows` at about 48 MiB per row, ms follows the rows run:
+
+| head built for | device memory | context (VRAM taken) |
+|---|---|---|
+| max_rows 20 | 962 MiB | 978 MiB |
+| max_rows 12 | 577 MiB | 592 MiB |
+| max_rows 8 (shipped default) | 373 MiB | 390 MiB |
+| max_rows 4 | 192 MiB | 208 MiB |
+
+ms per call on the same engines (median of 30, GPU time): R=1 10.0, R=2 14.2, R=4 23.4, R=8 46.0, R=12 67.6, R=20 112 (about 5.7 ms per row plus 4 ms). `--memPoolSize=workspace:32` and `:128` at build fail ("could not find any implementation").  `max_rows` is a config key (default 8 = 4 cameras x 2 classes; `opt_rows` 4). Rows are summed over the cameras of one batch, so 4 cameras x 2 classes is the most the default serves.
+
+Other findings: `nvinfer` only sets `bInferDone` for detector, classifier and segmentation networks and `nvtracker` needs it, so the backbone runs as a detector with a stub parser that returns no objects; `output-tensor-meta` + `disable-output-host-copy` leave the features on the GPU for the probe.
+

@@ -2,7 +2,7 @@
 
 Real-time open-vocabulary detection and instance segmentation with [SAM3](https://github.com/facebookresearch/sam3) on TensorRT, for edge GPUs and multi-camera video.
 
-`export.py` turns SAM3 into TensorRT engines (FP16, any square input size; it is trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract `ovd/1`.
+`export.py` turns SAM3 into TensorRT engines (FP16, any square input size; it is trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
 
 **Tested on:** TensorRT 11.5, CUDA 13, Python 3.14, RTX 3050 Ti 4 GB, WSL2.
 
@@ -13,7 +13,7 @@ The modes are the class modes of the engine contract (below).
 | | `baked` | `text` |
 |---|---|---|
 | Classes | baked into the engine at export | free text, supplied at runtime |
-| How many | any number (cost grows with it) | up to `k_max` (5) different classes per batch |
+| How many | any number (cost grows with it) | up to `max_rows` (8) classes over all images of a batch, you pay only for the classes in use |
 | Changing the classes | another engine (re-export) | encode the new text, no re-export ever |
 | Engine folder | `weight/sam3_{imgsz}_baked_{classes}/` | `weight/sam3_{imgsz}_text/` |
 
@@ -25,21 +25,21 @@ python3 export.py configs/baked.txt --set classes=truck,car   # -> weight/sam3_4
 python3 export.py configs/text.txt                            # -> weight/sam3_420_text/   (once, ever)
 ```
 
-Each mode has an export config in `configs/` (imgsz, fix, batch, classes or class slots, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
+Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `max_rows`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
 
 `tools/manifest.py <config> [--set ...]` writes `manifest.json` for an engine built before it existed, without rebuilding.
 
-## Engine contract `ovd/1`
+## Engine contracts `ovd/1` and `ovd/2`
 
 An engine folder holds the TensorRT engine(s) and `manifest.json`. What SAM3-Edge writes:
 
 - **Input** `pixel_values`, fp32 `[B,3,S,S]`, RGB, resized straight to S x S (no letterbox), `(pixel - 127.5) / 127.5`; S is square and a multiple of 14.
-- **Outputs** `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
+- **Outputs** (`baked`) `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
 - **`baked`**: `sam3.engine`, N = classes x 200, the class names in `manifest.json` `classes.labels`.
-- **`text`**: `vision_decoder.engine` + `text_encoder.engine` (tokenizer `facebook/sam3`, `k_max` 5 class slots, 32 tokens, 256 features), N = `k_max` x 200; the vision decoder takes the text features as extra inputs.
+- **`text`** (`ovd/2`, split): `vit.engine` (`pixel_values` -> `fpn0`, `fpn1`, `fpn2`, once per image), `head.engine` (`fpn0-2` + `text_features` fp16 `[R,32,256]` + `text_mask` bool `[R,32]` -> `detections` `[R,200,6]` + `masks` `[R,200,36,36]`, R = rows 1..`max_rows`, one row per (image, class) pair, the class column is 0: the host sets it) and `text_encoder.engine` (tokenizer `facebook/sam3`, `input_ids` + `attention_mask` -> `text_features` + `text_mask`). The manifest has `backbone`, `head` and `classes.text_encoder` entries; the canonical definition is in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - **`source`** in the manifest records the exporter, the mode, the checkpoint, `fix` and the prune list.
 
-The engines follow the engine contract `ovd/1`; to run them on cameras or files see [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
+The engines follow the engine contract (`ovd/1` baked, `ovd/2` text); to run them on cameras or files see [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 
 ## How it works
 
@@ -50,12 +50,13 @@ export.py configs/baked.txt   (once per class set)
   -> weight/sam3_{imgsz}_baked_{classes}/sam3.engine        pixel_values -> detections + masks
 ```
 
-**text.** The classes are a runtime input: a text-encoder engine (run when the classes change) and a vision-decoder engine (run on every frame) that takes the text features as extra inputs. A class change re-encodes the text; no engine is ever rebuilt.
+**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 12.
 
 ```
 export.py configs/text.txt   (once)
-  -> text_encoder.engine      input_ids + attention_mask -> text_features + text_mask
-  -> vision_decoder.engine    pixel_values + text_features + text_mask -> detections + masks
+  -> text_encoder.engine   input_ids + attention_mask -> text_features + text_mask
+  -> vit.engine            pixel_values -> fpn0, fpn1, fpn2
+  -> head.engine           fpn0-2 + text_features + text_mask (rows) -> detections + masks
 ```
 
 **Prompt-free** is research (`research/prompt_free/`, `research/NOTES.md` section 4). A class entry `label@file.pt` bakes a trained text embedding in place of a word: `export.py configs/baked.txt --set classes=object@output/prompt_free_learned/all_t8.pt` gives a one-slot `baked` engine that finds objects of any class. On COCO it matches the 80 true class names in recall (box AR@100 0.75) at the speed of a one-class engine. `learn_prompt.py` trains the embedding. The older grid of points through the SAM3 tracker is parked.
@@ -73,7 +74,7 @@ SAM3-Edge/
 ├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prune.py         # find the ViT sub-blocks a config can do without, write <config>_pruned.txt, build it
-├── tools/           # bench_slots.py (time one engine at 1/2/5 used class slots), compare.py (engines on COCO val2017: AP, per-object diff, paired bootstrap), vis.py (diff panels), bench.py (TensorRT timing), manifest.py (manifest.json for an existing engine)
+├── tools/           # bench_head.py (head.engine memory and ms per row count), compare.py (engines on COCO val2017: AP, per-object diff, paired bootstrap), vis.py (diff panels), bench.py (TensorRT timing), manifest.py (manifest.json for an existing engine)
 ├── test/            # bus.jpg and the data symlink (COCO val2017 for tools/ and research/)
 ├── research/        # NOTES.md (what was tried and measured, and why) and the experiments behind it: box_fix/, window/, prune/, mask_fix/, profile/, prompt_free/
 └── weight/, output/ # engines and outputs (not in git)
