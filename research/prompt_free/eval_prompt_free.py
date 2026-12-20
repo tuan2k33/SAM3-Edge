@@ -1,6 +1,6 @@
 """Recall of a prompt-free engine on COCO val2017: for every ground-truth instance, the best mask IoU over the engine's masks, before and after the host post-process
 (infer_prompt_free.postprocess, defaults). Class-less: no label is checked, and recall counts a miss but never a spurious mask, so read it with the masks per image.
-    python test/eval_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 [N images = 200]"""
+    python research/prompt_free/eval_prompt_free.py weight/sam3_420_prompt-free/sam3.engine 420 [N images = 200]"""
 import json, os, sys, zipfile
 from collections import defaultdict
 
@@ -8,7 +8,7 @@ import cv2, numpy as np, torch, torch.nn.functional as F
 
 from infer_prompt_free import Engine, postprocess
 
-COCO = os.environ.get("COCO_DIR", "/mnt/c/Dev/projects/ModelEdge/Detector/data/coco")
+COCO = os.environ.get("COCO_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "test", "data", "coco"))
 engine, S = sys.argv[1], int(sys.argv[2]); N = int(sys.argv[3]) if len(sys.argv) > 3 else 200
 run = Engine(engine, S)
 
