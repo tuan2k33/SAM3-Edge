@@ -147,10 +147,10 @@ def main():
         except Exception as e:
             print(f"  batch={b}: ERROR {e}")
 
-    print(f"\n{'='*70}\n3) VISION DECODER (weight/sam3_{args.imgsz}_text/vision_decoder.engine) -- text mode\n{'='*70}")
+    print(f"\n{'='*70}\n3) VIT BACKBONE (weight/sam3_{args.imgsz}_text/vit.engine) -- text mode (the head: tools/bench_head.py)\n{'='*70}")
     for b in args.batch:
         try:
-            ms, ms_per, fps = bench_engine(f"weight/sam3_{args.imgsz}_text/vision_decoder.engine", b)
+            ms, ms_per, fps = bench_engine(f"weight/sam3_{args.imgsz}_text/vit.engine", b)
             print(f"  batch={b:<3d} {ms:8.3f} ms/batch  {ms_per:7.3f} ms/img  {fps:8.1f} img/s")
         except Exception as e:
             print(f"  batch={b}: ERROR {e}")

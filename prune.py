@@ -127,7 +127,7 @@ def main():
     engines = []
     for path in (a.config, new_cfg):
         d = config.engine_dir(config.read(path))
-        e = os.path.join(d, "sam3.engine" if cfg["mode"] == "baked" else "vision_decoder.engine")
+        e = os.path.join(d, "sam3.engine" if cfg["mode"] == "baked" else "vit.engine")
         if os.path.exists(e): engines.append(e)
         else: print(f"[prune] no engine at {e}: build it with export.py {path} to compare speed")
     bench.bench_cool(engines, [1] + ([4] if cfg["max_batch"] >= 4 else []), 1, 62)

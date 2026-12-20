@@ -1,4 +1,4 @@
-"""Export configs (configs/*.txt, section [export]): read, override, name the engine folder, describe it in manifest.json (contract ovd/1). No torch import.
+"""Export configs (configs/*.txt, section [export]): read, override, name the engine folder, describe it in manifest.json (contract ovd/1 baked, ovd/2 text). No torch import.
 
     cfg = config.read("configs/baked.txt", ["classes=person,car", "imgsz=588"])
     config.engine_dir(cfg)  ->  weight/sam3_588_baked_person_car/
@@ -11,9 +11,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PATCH = 14
 MODES = ("baked", "text")
 DEFAULTS = dict(mode="", imgsz="420", fix="true", checkpoint="facebook/sam3", opset="17", device="cpu",
-                min_batch="1", opt_batch="4", max_batch="", classes="", k_max="5", trt_args="", prune="")
+                min_batch="1", opt_batch="4", max_batch="", classes="", trt_args="", prune="", max_rows="8", opt_rows="4")
 MAX_BATCH = {"baked": 16, "text": 4}
-CONTRACT = "ovd/1"
+CONTRACT = {"baked": "ovd/1", "text": "ovd/2"}
 CTX_LEN = 32
 TEXT_DIM = 256
 
@@ -54,11 +54,14 @@ def read(path, sets=()):
         imgsz -= imgsz % PATCH
     fix = raw["fix"].strip().lower()
     assert fix in ("true", "false"), f"fix must be true or false, not {raw['fix']!r}"
+    max_batch = int(raw["max_batch"]) if raw["max_batch"].strip() else MAX_BATCH[raw["mode"]]
+    max_rows, opt_rows = int(raw["max_rows"]), int(raw["opt_rows"])
+    assert 1 <= opt_rows <= max_rows, f"opt_rows {opt_rows} must be between 1 and max_rows {max_rows}"
     return dict(
         path=os.path.abspath(path), mode=raw["mode"], imgsz=imgsz, fix=fix == "true", checkpoint=raw["checkpoint"], opset=int(raw["opset"]),
         device=raw["device"], min_batch=int(raw["min_batch"]), opt_batch=int(raw["opt_batch"]),
-        max_batch=int(raw["max_batch"]) if raw["max_batch"].strip() else MAX_BATCH[raw["mode"]],
-        classes=[c.strip() for c in raw["classes"].split(",") if c.strip()], k_max=int(raw["k_max"]),
+        max_batch=max_batch, max_rows=max_rows, opt_rows=opt_rows,
+        classes=[c.strip() for c in raw["classes"].split(",") if c.strip()],
         trt_args=raw["trt_args"], prune=parse_prune(raw["prune"]))
 
 
@@ -77,21 +80,21 @@ def engine_dir(cfg, classes=None):
 
 def manifest(cfg, classes=None):
     S, mode = cfg["imgsz"], cfg["mode"]
+    inp = dict(name="pixel_values", size=S, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5)
+    source = dict(exporter="SAM3-Edge export.py", mode=mode, checkpoint=cfg["checkpoint"], fix=cfg["fix"], prune=[f"{a}:{k}" for a, k in cfg["prune"]])
+    if mode == "text":
+        return dict(contract=CONTRACT[mode], model="sam3", input=inp,
+                    backbone=dict(engine="vit.engine", max_batch=cfg["max_batch"], outputs=["fpn0", "fpn1", "fpn2"]),
+                    head=dict(engine="head.engine", max_rows=cfg["max_rows"], inputs=dict(fpn0="fpn0", fpn1="fpn1", fpn2="fpn2"),
+                              classes=dict(features="text_features", mask="text_mask"), outputs=dict(detections="detections", masks="masks")),
+                    classes=dict(mode="text", max_len=CTX_LEN, dim=TEXT_DIM,
+                                 text_encoder=dict(engine="text_encoder.engine", tokenizer=cfg["checkpoint"],
+                                                   inputs=dict(ids="input_ids", mask="attention_mask"),
+                                                   outputs=dict(features="text_features", mask="text_mask"))),
+                    source=source)
     classes = cfg["classes"] if classes is None else classes
-    m = dict(contract=CONTRACT, model="sam3", engine="vision_decoder.engine" if mode == "text" else "sam3.engine",
-             input=dict(name="pixel_values", size=S, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5),
-             outputs=dict(detections="detections", masks="masks"), max_batch=cfg["max_batch"])
-    if mode == "baked":
-        m["classes"] = dict(mode="baked", labels=[class_label(c) for c in classes])
-    else:
-        m["classes"] = dict(mode="text", k_max=cfg["k_max"], max_len=CTX_LEN, dim=TEXT_DIM,
-                            inputs=dict(features="text_features", mask="text_mask"),
-                            text_encoder=dict(engine="text_encoder.engine", tokenizer=cfg["checkpoint"],
-                                              inputs=dict(ids="input_ids", mask="attention_mask"),
-                                              outputs=dict(features="text_features", mask="text_mask")))
-    m["source"] = dict(exporter="SAM3-Edge export.py", mode=mode, checkpoint=cfg["checkpoint"], fix=cfg["fix"],
-                       prune=[f"{a}:{k}" for a, k in cfg["prune"]])
-    return m
+    return dict(contract=CONTRACT[mode], model="sam3", engine="sam3.engine", input=inp, outputs=dict(detections="detections", masks="masks"),
+                max_batch=cfg["max_batch"], classes=dict(mode="baked", labels=[class_label(c) for c in classes]), source=source)
 
 
 def write_manifest(cfg, out_dir, classes=None):

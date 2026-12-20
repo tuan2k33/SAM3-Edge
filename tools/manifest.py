@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Write manifest.json (contract ovd/1) into an engine folder that already exists, without rebuilding it; export.py writes it for new builds.
-The engine is checked against the export config first: input size, max batch and, for baked, the number of class slots.
+"""Write manifest.json (ovd/1 baked, ovd/2 text) into an engine folder that already exists, without rebuilding it; export.py writes it for new builds.
+The engine is checked against the export config first: input size, max batch and, for baked, the number of detection rows (text: the head's max rows).
 
     python3 tools/manifest.py configs/baked.txt --set classes=car,truck
     python3 tools/manifest.py configs/text.txt [--output-dir weight/sam3_420_text]
@@ -36,7 +36,7 @@ def main():
     cfg = config.read(a.config, a.set)
     out_dir = a.output_dir or config.engine_dir(cfg)
     m = config.manifest(cfg)
-    engine = os.path.join(out_dir, m["engine"])
+    engine = os.path.join(out_dir, m["engine"] if cfg["mode"] == "baked" else m["backbone"]["engine"])
     assert os.path.exists(engine), f"no engine at {engine}"
     io = engine_io(engine)
     S, B = cfg["imgsz"], cfg["max_batch"]
@@ -47,7 +47,10 @@ def main():
         n = io["detections"][0][1]
         assert n == len(cfg["classes"]) * 200, f"{engine} has {n} detection rows, not {len(cfg['classes'])} classes x 200"
     if cfg["mode"] == "text":
-        assert io["text_features"][1][1] == cfg["k_max"], f"{engine} has {io['text_features'][1][1]} class slots, the config says k_max = {cfg['k_max']}"
+        head = os.path.join(out_dir, m["head"]["engine"])
+        assert os.path.exists(head), f"no head engine at {head}"
+        rows = engine_io(head)["text_features"][1][0]
+        assert rows == cfg["max_rows"], f"{head} has max rows {rows}, the config says max_rows = {cfg['max_rows']}"
         text = os.path.join(out_dir, m["classes"]["text_encoder"]["engine"])
         assert os.path.exists(text), f"no text encoder at {text}"
     config.write_manifest(cfg, out_dir)

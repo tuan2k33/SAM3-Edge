@@ -4,16 +4,18 @@ SAM3 (facebook/sam3) -> ONNX -> TensorRT engine; every engine outputs detections
 (configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the two
 decoder box patches, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
 exports stock SAM3 for comparison (_stock folder). A non-empty prune list (attention:N, mlp:N; written by prune.py) leaves those ViT sub-blocks out
-(_pruned folder). The modes are the class modes of the engine contract ovd/1 (README); every engine folder gets manifest.json, read by deepstream-ovd.
+(_pruned folder). The modes are the class modes of the engine contract (README: ovd/1 baked, ovd/2 text); every engine folder gets manifest.json, read by deepstream-ovd.
 
   mode = baked   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
                    -> weight/sam3_{imgsz}_baked_{classes}/sam3.{onnx,engine}
-  mode = text    the classes are a runtime input: text_encoder + vision_decoder engines, built once, no re-export to change classes
-                   (k_max class slots per image; unused slots have an all-False text_mask and score 0)
-                   -> weight/sam3_{imgsz}_text/{text_encoder,vision_decoder}.{onnx,engine}
+  mode = text    the classes are a runtime input, no re-export to change them; the model is split in three engines (contract ovd/2)
+                   -> weight/sam3_{imgsz}_text/{vit,head,text_encoder}.{onnx,engine}
+                   vit.engine: pixel_values -> fpn0, fpn1, fpn2 (once per image); head.engine: fpn0-2 + text_features + text_mask per row ->
+                   detections [R,200,6] + masks [R,200,36,36] (a row = one image x one class, R <= max_rows, class column 0: the host sets it);
+                   text_encoder.engine: input_ids + attention_mask -> text_features + text_mask (run when the classes change)
 
-Input pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [B,K*200,6] = x1 y1 x2 y2 score cls_id (cls_id = class slot), masks [B,K*200,36,36] probabilities.
-The row of query q of class slot k is k*200 + q.
+baked: pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [B,N*200,6] = x1 y1 x2 y2 score cls_id (cls_id = class index), masks [B,N*200,36,36]
+probabilities. The row of query q of class k is k*200 + q.
 
 Usage:
     python3 export.py configs/baked.txt --set classes=truck,car
@@ -204,17 +206,12 @@ class _DecoderFull(_Decoder):
         return self._decode(fpn_feat_2, fpn_pos_2, text_features, text_mask)
 
 
-class DynamicVisionDecoderWrapper(nn.Module):
-    """pixel_values [B,3,S,S] + text_features [B,K,32,256] + text_mask [B,K,32]
-    -> detections [B,K*200,6] (x1 y1 x2 y2 score cls_id = slot k, pixels) + masks [B,K*200,36,36].
-    K = the number of class slots, a constant of the exported graph (a K read from the input shape becomes a dynamic Range node that TensorRT 11 cannot
-    import); None reads it from the input, for eager use. The ViT runs once per image; its outputs are repeated K times so the K class slots go through the DETR
-    decoder as K batch rows (row b*K+k)."""
+class _Head(nn.Module):
+    """DETR encoder + decoder + box/score heads + mask head over rows. Row r is one (image, class) pair: fpn0/fpn1/fpn2 [R,...] already repeated per row,
+    text_features [R,32,256], text_mask [R,32] -> boxes_px [R,Q,4], scores [R,Q], masks [R,Q,36,36]. A row with an all-false mask scores 0."""
 
-    def __init__(self, sam3, device, imgsz, K=None):
+    def __init__(self, sam3, device, imgsz):
         super().__init__()
-        self.K = K
-        self.vision_enc = _VisionEncoderFull(sam3, device, imgsz)
         self.decoder = _DecoderFull(sam3)
         self.mask_embedder = sam3.mask_decoder.mask_embedder
         self.prompt_cross_attn = sam3.mask_decoder.prompt_cross_attn
@@ -237,27 +234,64 @@ class DynamicVisionDecoderWrapper(nn.Module):
         enc_vis = enc_hidden[:, :self.Hp * self.Wp, :].transpose(1, 2).reshape(B, -1, self.Hp, self.Wp)
         return self.instance_proj(self.pixel_decoder([fpn0, fpn1, enc_vis]))
 
+    def rows(self, fpn2, fpn_pos, fpn0, fpn1, text_flat, text_mask):
+        valid = text_mask.any(dim=-1)
+        mask_flat = text_mask | (self.first_token & ~valid.unsqueeze(-1))
+        boxes, logits, dec_queries, enc_hidden, presence = self.decoder(fpn2, fpn_pos, text_flat, mask_flat)
+        enc_hidden = self._prompt_cross_attn(enc_hidden, text_flat, mask_flat)
+        protos = self._prototypes(fpn0, fpn1, enc_hidden)
+        masks = torch.einsum("bqk,bkhw->bqhw", self.mask_embedder(dec_queries), protos).sigmoid()
+        masks = F.interpolate(masks, (MASK_SIZE, MASK_SIZE), mode="bilinear", align_corners=False)
+        boxes_px = boxes.clamp(0.0, 1.0) * self.scale
+        scores = logits.sigmoid() * presence.sigmoid() * valid.unsqueeze(-1).float()
+        return boxes_px, scores, masks
+
+
+class DynamicVisionDecoderWrapper(_Head):
+    """pixel_values [B,3,S,S] + text_features [B,K,32,256] + text_mask [B,K,32]
+    -> detections [B,K*200,6] (x1 y1 x2 y2 score cls_id = slot k, pixels) + masks [B,K*200,36,36].
+    K = the number of class slots, a constant of the exported graph (a K read from the input shape becomes a dynamic Range node that TensorRT 11 cannot
+    import); None reads it from the input, for eager use. The ViT runs once per image; its outputs are repeated K times so the K class slots go through the DETR
+    decoder as K batch rows (row b*K+k)."""
+
+    def __init__(self, sam3, device, imgsz, K=None):
+        super().__init__(sam3, device, imgsz)
+        self.K = K
+        self.vision_enc = _VisionEncoderFull(sam3, device, imgsz)
+
     def forward(self, pixel_values, text_features, text_mask):
         K = self.K or text_features.shape[1]
         rep = lambda t: t.unsqueeze(1).expand(-1, K, *t.shape[1:]).flatten(0, 1)
         fpn2, fpn_pos, fpn0, fpn1 = self.vision_enc(pixel_values)
-
-        valid = text_mask.any(dim=-1)
-        safe_mask = text_mask | (self.first_token & ~valid.unsqueeze(-1))
-
-        text_flat, mask_flat = text_features.flatten(0, 1), safe_mask.flatten(0, 1)
-        boxes, logits, dec_queries, enc_hidden, presence = self.decoder(rep(fpn2), rep(fpn_pos), text_flat, mask_flat)
-        enc_hidden = self._prompt_cross_attn(enc_hidden, text_flat, mask_flat)
-        protos = self._prototypes(rep(fpn0), rep(fpn1), enc_hidden)
-        masks = torch.einsum("bqk,bkhw->bqhw", self.mask_embedder(dec_queries), protos).sigmoid()
-        masks = F.interpolate(masks, (MASK_SIZE, MASK_SIZE), mode="bilinear", align_corners=False)
+        boxes_px, scores, masks = self.rows(rep(fpn2), rep(fpn_pos), rep(fpn0), rep(fpn1), text_features.flatten(0, 1), text_mask.flatten(0, 1))
         masks = masks.unflatten(0, (-1, K)).flatten(1, 2)
-
-        boxes_px = (boxes.clamp(0.0, 1.0) * self.scale).unflatten(0, (-1, K))
-        scores = (logits.sigmoid() * presence.sigmoid()).unflatten(0, (-1, K)) * valid.unsqueeze(-1).float()
+        boxes_px, scores = boxes_px.unflatten(0, (-1, K)), scores.unflatten(0, (-1, K))
         cls_id = torch.arange(K, device=scores.device, dtype=scores.dtype).view(1, K, 1).expand_as(scores)
         det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
         return det.flatten(1, 2), masks
+
+
+class BackboneWrapper(_VisionEncoderFull):
+    """split, engine vit.engine: pixel_values [B,3,S,S] -> fpn0 [B,256,4Hp,4Hp], fpn1 [B,256,2Hp,2Hp], fpn2 [B,256,Hp,Hp]."""
+
+    def forward(self, pixel_values):
+        fpn2, _, fpn0, fpn1 = super().forward(pixel_values)
+        return fpn0, fpn1, fpn2
+
+
+class HeadWrapper(_Head):
+    """split, engine head.engine: fpn0/fpn1/fpn2 [R,...] + text_features [R,32,256] + text_mask [R,32] -> detections [R,200,6] (class column 0, the host
+    sets it from the row) + masks [R,200,36,36]. fpn_pos is a constant."""
+
+    def __init__(self, sam3, device, imgsz):
+        super().__init__(sam3, device, imgsz)
+        npf = sam3.vision_encoder.neck.config.fpn_hidden_size // 2
+        self.register_buffer("fpn_pos_2", _sine_pos_enc(1, self.Hp, self.Wp, torch.device(device), torch.float32, npf))
+
+    def forward(self, fpn0, fpn1, fpn2, text_features, text_mask):
+        boxes_px, scores, masks = self.rows(fpn2, self.fpn_pos_2.expand(fpn2.shape[0], -1, -1, -1), fpn0, fpn1, text_features, text_mask)
+        det = torch.cat([boxes_px, scores.unsqueeze(-1), torch.zeros_like(scores).unsqueeze(-1)], dim=-1)
+        return det, masks
 
 
 class Sam3Wrapper(nn.Module):
@@ -411,12 +445,7 @@ def export_baked(args):
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
 
 
-def export_text(args):
-    out_dir = args.output_dir or config.engine_dir(args.cfg)
-    os.makedirs(out_dir, exist_ok=True)
-    model, processor = load(args)
-    S, K, B = args.imgsz, args.k_max, args.max_batch
-
+def export_text_encoder(model, processor, args, out_dir):
     text_wrapper = TextEncoderWrapper(model).to(args.device).eval()
     dummy_prompt = processor(text="dog", return_tensors="pt")
     ids, amask = dummy_prompt["input_ids"].to(args.device), dummy_prompt["attention_mask"].to(args.device)
@@ -426,36 +455,57 @@ def export_text(args):
     text_onnx = os.path.join(out_dir, "text_encoder.onnx")
     export_onnx(text_wrapper, (ids, amask), text_onnx, ["input_ids", "attention_mask"], ["text_features", "text_mask"],
                 {n: {0: "batch"} for n in ("input_ids", "attention_mask", "text_features", "text_mask")}, args.opset)
+    return text_wrapper, text_onnx, text_features, text_mask
 
-    vision_wrapper = DynamicVisionDecoderWrapper(model, args.device, S, K=K).to(args.device).eval()
+
+def build_text_encoder(args, text_onnx, extra):
+    B = args.max_batch
+    run_trtexec(text_onnx, text_onnx.replace(".onnx", ".engine"),
+                {"input_ids": ("1x32", f"{B}x32", f"{B}x32"), "attention_mask": ("1x32", f"{B}x32", f"{B}x32")}, extra)
+
+
+def export_text(args):
+    out_dir = args.output_dir or config.engine_dir(args.cfg)
+    os.makedirs(out_dir, exist_ok=True)
+    model, processor = load(args)
+    S, R = args.imgsz, args.max_rows
+
+    text_wrapper, text_onnx, text_features, text_mask = export_text_encoder(model, processor, args, out_dir)
+
+    backbone = BackboneWrapper(model, args.device, S).to(args.device).eval()
+    head = HeadWrapper(model, args.device, S).to(args.device).eval()
     dummy_pixels = torch.randn(1, 3, S, S, device=args.device)
-    text_features = text_features.unsqueeze(1).expand(-1, K, -1, -1).contiguous()
-    text_mask = text_mask.unsqueeze(1).expand(-1, K, -1).contiguous()
-    text_mask[:, K // 2:] = False
     with torch.no_grad():
-        detections, masks = vision_wrapper(dummy_pixels, text_features, text_mask)
-    assert torch.isfinite(detections).all() and torch.isfinite(masks).all(), "non-finite output (unused-slot handling broken)"
-    print(f"[Check] detections {tuple(detections.shape)} masks {tuple(masks.shape)}")
-    vision_onnx = os.path.join(out_dir, "vision_decoder.onnx")
-    export_onnx(vision_wrapper, (dummy_pixels, text_features, text_mask), vision_onnx, ["pixel_values", "text_features", "text_mask"],
-                ["detections", "masks"],
-                {"pixel_values": {0: "batch"}, "text_features": {0: "batch", 1: "slots"}, "text_mask": {0: "batch", 1: "slots"},
-                 "detections": {0: "batch", 1: "queries"}, "masks": {0: "batch", 1: "queries"}}, args.opset)
-    del vision_wrapper, text_wrapper, model
+        fpn0, fpn1, fpn2 = backbone(dummy_pixels)
+        rep = lambda t: t.expand(2, *t.shape[1:]).contiguous()
+        tf, tm = text_features.expand(2, -1, -1).contiguous(), text_mask.expand(2, -1).contiguous()
+        tm[1] = False
+        detections, masks = head(rep(fpn0), rep(fpn1), rep(fpn2), tf, tm)
+    assert torch.isfinite(detections).all() and torch.isfinite(masks).all(), "non-finite output (unused-row handling broken)"
+    print(f"[Check] fpn {tuple(fpn0.shape)} {tuple(fpn1.shape)} {tuple(fpn2.shape)} detections {tuple(detections.shape)} masks {tuple(masks.shape)}")
+    vit_onnx, head_onnx = os.path.join(out_dir, "vit.onnx"), os.path.join(out_dir, "head.onnx")
+    export_onnx(backbone, dummy_pixels, vit_onnx, ["pixel_values"], ["fpn0", "fpn1", "fpn2"],
+                {n: {0: "batch"} for n in ("pixel_values", "fpn0", "fpn1", "fpn2")}, args.opset)
+    export_onnx(head, (rep(fpn0), rep(fpn1), rep(fpn2), tf, tm), head_onnx, ["fpn0", "fpn1", "fpn2", "text_features", "text_mask"],
+                ["detections", "masks"], {n: {0: "rows"} for n in ("fpn0", "fpn1", "fpn2", "text_features", "text_mask", "detections", "masks")}, args.opset)
+    del backbone, head, text_wrapper, model
     free_memory()
-    for p in (text_onnx, vision_onnx):
+    for p in (text_onnx, vit_onnx, head_onnx):
         onnx_to_fp16(p, p)
         free_memory()
     config.write_manifest(args.cfg, out_dir)
 
     if not args.skip_trt:
         extra = shlex.split(args.trt_args)
-        run_trtexec(text_onnx, text_onnx.replace(".onnx", ".engine"),
-                    {"input_ids": ("1x32", f"{B}x32", f"{B}x32"), "attention_mask": ("1x32", f"{B}x32", f"{B}x32")}, extra)
-        run_trtexec(vision_onnx, vision_onnx.replace(".onnx", ".engine"),
-                    {"pixel_values": (f"1x3x{S}x{S}", f"{B}x3x{S}x{S}", f"{B}x3x{S}x{S}"),
-                     "text_features": (f"1x{K}x32x256", f"{B}x{K}x32x256", f"{B}x{K}x32x256"),
-                     "text_mask": (f"1x{K}x32", f"{B}x{K}x32", f"{B}x{K}x32")}, extra)
+        build_text_encoder(args, text_onnx, extra)
+        B, g = args.max_batch, S // 14
+        run_trtexec(vit_onnx, vit_onnx.replace(".onnx", ".engine"),
+                    {"pixel_values": (f"{args.min_batch}x3x{S}x{S}", f"{args.opt_batch}x3x{S}x{S}", f"{B}x3x{S}x{S}")}, extra)
+        o = min(args.opt_rows, R)
+        feat = lambda n: {"fpn0": f"{n}x256x{4 * g}x{4 * g}", "fpn1": f"{n}x256x{2 * g}x{2 * g}", "fpn2": f"{n}x256x{g}x{g}",
+                          "text_features": f"{n}x32x256", "text_mask": f"{n}x32"}
+        run_trtexec(head_onnx, head_onnx.replace(".onnx", ".engine"),
+                    {k: (feat(1)[k], feat(o)[k], feat(R)[k]) for k in feat(1)}, extra)
 
 
 def parse_args():
