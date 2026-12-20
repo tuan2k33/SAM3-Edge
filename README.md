@@ -13,7 +13,7 @@ The modes are the class modes of the engine contract (below).
 | | `baked` | `text` |
 |---|---|---|
 | Classes | baked into the engine at export | free text, supplied at runtime |
-| How many | any number (cost grows with it) | up to `k_max` (5) different classes per batch (`compact_slots = true` makes unused slots free, see below) |
+| How many | any number (cost grows with it) | up to `k_max` (5) different classes per batch |
 | Changing the classes | another engine (re-export) | encode the new text, no re-export ever |
 | Engine folder | `weight/sam3_{imgsz}_baked_{classes}/` | `weight/sam3_{imgsz}_text/` |
 
@@ -58,8 +58,6 @@ export.py configs/text.txt   (once)
   -> vision_decoder.engine    pixel_values + text_features + text_mask -> detections + masks
 ```
 
-**`compact_slots`** (`configs/text.txt`, default `false`, folder `sam3_{imgsz}_text_compact`): same I/O, but the DETR encoder, decoder and mask head run only on the class slots that have text. At 420 it is faster than the default `text` engine with 1-2 used slots (batch 1: 89 vs 98 ms with one slot, batch 4: 249 vs 317 ms) and slower with 5 (121 vs 99 ms), so use it only when you usually need one or two classes. Same AP as `text` and `baked` on COCO `person` (0.664 vs 0.665 / 0.666). Measurements: `research/NOTES.md` section 11.
-
 **Prompt-free** (class-less masks from a grid of points through the SAM3 tracker) is parked research: `research/prompt_free/`, measurements in `research/NOTES.md` section 4.
 
 **Speed knobs.** SAM3 was trained at 1008 only. The exporter rebuilds the position embeddings for the chosen `imgsz` and puts the decoder back into the trained 72 x 72 geometry (cell grid and box size), so boxes stay centred and the right size. Smaller is much faster (1008 -> 420 is about 2.9x) and loses small objects: 420 and up is recommended, 280 is the minimum. Pruning ViT sub-blocks buys more speed (16 blocks: about 20%), but which blocks can go depends on the classes: a list ranked on person/car/chair cost `person` 0.03 AP@0.5 at 420 and `dog` 0.25. So it is done per config: `python prune.py configs/baked.txt --images DIR` ranks the 64 sub-blocks on your images against the unpruned model's own detections (no labels needed), keeps those whose mean score drop stays under `--max-drop` (0.02) with no object lost or invented, writes them into `configs/baked_pruned.txt` and builds and times that engine (written, not yet run end to end). The ViT attends in 24 x 24-patch windows, and the stock model pads the grid (imgsz / 14) up to a multiple of 24 (so 700 cost as much as 1008's 72 x 72 grid). With `fix = true` (default) the window is stretched over the grid instead: one window for imgsz 336-658, 2 x 2 for 672-994, 3 x 3 of 24 at 1008, the padded 24-window below 336. 700: 204 -> 150 ms at the same accuracy; 420: 90 -> 67 ms (batch 4: 328 -> 215 ms), also at the same accuracy. `--set fix=false` exports stock SAM3 (no box patches either) for comparison.
@@ -84,7 +82,6 @@ SAM3-Edge/
 ## Updates
 
 **2026-12**
-- `text` engines: `compact_slots = true` in `configs/text.txt` builds `sam3_{imgsz}_text_compact`, whose unused class slots cost nothing (faster with 1-2 slots, slower with 5; `source.compact_slots` in the manifest).
 - Modes renamed to the class modes of the contract: `set-classes` -> `baked`, `open-text` -> `text` (configs `baked.txt`, `text.txt`; folders `sam3_{imgsz}_baked_{classes}`, `sam3_{imgsz}_text`). Rename existing engine folders and set `source.mode` in their `manifest.json`, or rerun `tools/manifest.py`.
 - Every engine folder carries a `manifest.json` (contract `ovd/1`); `export.py` no longer writes `config_infer.txt` and `labels.txt`. The DeepStream pipelines moved out of this repository. Prompt-free is parked in `research/prompt_free/`.
 - Dual-licensed Apache-2.0 OR MIT.
