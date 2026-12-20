@@ -211,10 +211,9 @@ class DynamicVisionDecoderWrapper(nn.Module):
     import); None reads it from the input, for eager use. The ViT runs once per image; its outputs are repeated K times so the K class slots go through the DETR
     decoder as K batch rows (row b*K+k)."""
 
-    def __init__(self, sam3, device, imgsz, K=None, compact=False):
+    def __init__(self, sam3, device, imgsz, K=None):
         super().__init__()
         self.K = K
-        self.compact = compact
         self.vision_enc = _VisionEncoderFull(sam3, device, imgsz)
         self.decoder = _DecoderFull(sam3)
         self.mask_embedder = sam3.mask_decoder.mask_embedder
@@ -240,11 +239,10 @@ class DynamicVisionDecoderWrapper(nn.Module):
 
     def forward(self, pixel_values, text_features, text_mask):
         K = self.K or text_features.shape[1]
-        fpn2, fpn_pos, fpn0, fpn1 = self.vision_enc(pixel_values)
-        valid = text_mask.any(dim=-1)
-        if self.compact:
-            return self._forward_compact(K, fpn2, fpn_pos, fpn0, fpn1, text_features, text_mask, valid)
         rep = lambda t: t.unsqueeze(1).expand(-1, K, *t.shape[1:]).flatten(0, 1)
+        fpn2, fpn_pos, fpn0, fpn1 = self.vision_enc(pixel_values)
+
+        valid = text_mask.any(dim=-1)
         safe_mask = text_mask | (self.first_token & ~valid.unsqueeze(-1))
 
         text_flat, mask_flat = text_features.flatten(0, 1), safe_mask.flatten(0, 1)
@@ -257,39 +255,9 @@ class DynamicVisionDecoderWrapper(nn.Module):
 
         boxes_px = (boxes.clamp(0.0, 1.0) * self.scale).unflatten(0, (-1, K))
         scores = (logits.sigmoid() * presence.sigmoid()).unflatten(0, (-1, K)) * valid.unsqueeze(-1).float()
-        return self._detections(K, boxes_px, scores), masks
-
-    def _detections(self, K, boxes_px, scores):
         cls_id = torch.arange(K, device=scores.device, dtype=scores.dtype).view(1, K, 1).expand_as(scores)
         det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
-        return det.flatten(1, 2)
-
-    def _forward_compact(self, K, fpn2, fpn_pos, fpn0, fpn1, text_features, text_mask, valid):
-        """Only the used class slots (rows with any visible token) go through the DETR encoder, decoder and mask head; the results are scattered back
-        into the fixed [B, K*200] layout, empty slots stay zero (score 0); when every slot is empty slot 0 still runs (a zero-row batch fails in TensorRT) and is zeroed."""
-        B = fpn2.shape[0]
-        vflat = valid.flatten()
-        run = vflat | ((torch.arange(B * K, device=vflat.device) == 0) & ~vflat.any())
-        idx = run.nonzero().squeeze(1)
-        img = idx // K
-        text_flat = text_features.flatten(0, 1).index_select(0, idx)
-        mask_flat = text_mask.flatten(0, 1).index_select(0, idx)
-        mask_flat = mask_flat | (self.first_token & ~vflat.index_select(0, idx).unsqueeze(-1))
-        boxes, logits, dec_queries, enc_hidden, presence = self.decoder(
-            fpn2.index_select(0, img), fpn_pos.expand(B, -1, -1, -1).index_select(0, img), text_flat, mask_flat)
-        enc_hidden = self._prompt_cross_attn(enc_hidden, text_flat, mask_flat)
-        protos = self._prototypes(fpn0.index_select(0, img), fpn1.index_select(0, img), enc_hidden)
-        masks = torch.einsum("bqk,bkhw->bqhw", self.mask_embedder(dec_queries), protos).sigmoid()
-        masks = F.interpolate(masks, (MASK_SIZE, MASK_SIZE), mode="bilinear", align_corners=False)
-        boxes_px = boxes.clamp(0.0, 1.0) * self.scale
-        scores = logits.sigmoid() * presence.sigmoid()
-        Q = scores.shape[1]
-        zero = lambda *shape: torch.zeros(B * K, *shape, dtype=masks.dtype, device=masks.device)
-        keep = vflat.to(masks.dtype).view(B * K, 1)
-        masks = (zero(Q, MASK_SIZE, MASK_SIZE).index_copy(0, idx, masks) * keep.view(B * K, 1, 1, 1)).unflatten(0, (B, K)).flatten(1, 2)
-        boxes_px = (zero(Q, 4).index_copy(0, idx, boxes_px.to(masks.dtype)) * keep.view(B * K, 1, 1)).unflatten(0, (B, K))
-        scores = (zero(Q).index_copy(0, idx, scores.to(masks.dtype)) * keep).unflatten(0, (B, K))
-        return self._detections(K, boxes_px, scores), masks
+        return det.flatten(1, 2), masks
 
 
 class Sam3Wrapper(nn.Module):
@@ -452,7 +420,7 @@ def export_text(args):
     export_onnx(text_wrapper, (ids, amask), text_onnx, ["input_ids", "attention_mask"], ["text_features", "text_mask"],
                 {n: {0: "batch"} for n in ("input_ids", "attention_mask", "text_features", "text_mask")}, args.opset)
 
-    vision_wrapper = DynamicVisionDecoderWrapper(model, args.device, S, K=K, compact=args.compact_slots).to(args.device).eval()
+    vision_wrapper = DynamicVisionDecoderWrapper(model, args.device, S, K=K).to(args.device).eval()
     dummy_pixels = torch.randn(1, 3, S, S, device=args.device)
     text_features = text_features.unsqueeze(1).expand(-1, K, -1, -1).contiguous()
     text_mask = text_mask.unsqueeze(1).expand(-1, K, -1).contiguous()
