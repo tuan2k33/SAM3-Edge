@@ -175,18 +175,19 @@ class _Decoder(nn.Module):
             text_mask           = text_mask,
             spatial_shapes      = enc.spatial_shapes,
         )
-        offsets    = self.box_head(dec.intermediate_hidden_states)
-        ref_inv    = self._inv_sigmoid(dec.reference_boxes)
-        all_boxes  = self._cxcywh_to_xyxy((ref_inv + offsets).sigmoid())
-        all_logits = self.dot_product_scoring(
-            decoder_hidden_states = dec.intermediate_hidden_states,
+        last_hidden = dec.intermediate_hidden_states[-1:]
+        offsets     = self.box_head(last_hidden)
+        ref_inv     = self._inv_sigmoid(dec.reference_boxes[-1:])
+        last_boxes  = self._cxcywh_to_xyxy((ref_inv + offsets).sigmoid())
+        last_logits = self.dot_product_scoring(
+            decoder_hidden_states = last_hidden,
             text_features         = enc.text_features,
             text_mask             = text_mask,
         ).squeeze(-1)
         return (
-            all_boxes[-1],
-            all_logits[-1],
-            dec.intermediate_hidden_states[-1],
+            last_boxes[-1],
+            last_logits[-1],
+            last_hidden[-1],
             enc.last_hidden_state,
             dec.presence_logits[-1],
         )
