@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Time one engine on fixed inputs, one engine per process: median of --runs runs of --iters executions, each run started with the GPU under --cool C.
 
-    python tools/bench_slots.py weight/sam3_420_text_compact/vision_decoder.engine --batch 1 4 --used 1 2 5
+    python tools/bench_slots.py weight/sam3_420_text/vision_decoder.engine --batch 1 4 --used 1 2 5
 
 --used: how many of the k_max class slots have a text_mask (text engines; ignored for baked engines). Prints the wall time per execution (stream
-synchronised after the loop), the CUDA-event GPU time and the host time spent inside execute_async_v3 (large when the engine synchronises, as the
-data-dependent shapes of compact_slots do), and the VRAM in use."""
+synchronised after the loop), the CUDA-event GPU time and the host time spent inside execute_async_v3 (large when the engine synchronises)
+and the VRAM in use."""
 import argparse
 import statistics
 import subprocess
