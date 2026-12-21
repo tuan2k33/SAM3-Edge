@@ -478,6 +478,18 @@ The size patch fixes the width error (-15% -> -5%) and is worth +0.125 alone. Th
 
 Windowed layers are trained with positions 0..23 (one per token); global layers with 72 positions squeezed into 0..23.67 (steps of 1/3), and `export.py` gives them steps of 24/H. A window w != 24 built through the layer's own `precompute_positions` gets `arange(w) x 24/w`, the same 0..24 span with stretched steps: at w = 10 (420, 3 x 3 windows) AP fell to 0.283 from 0.655, at w = 14 (588) to 0.771. With positions 0..w-1 ("raw", the trained spacing) the same windows give 0.603 and 0.802. Positions beyond the trained range are harmless: one global window at 420 (0..29) and 588 (0..41), and global layers at 1008 with steps of 1 (0..71: 0.878 against 0.874). For the 4 global layers interp (24/H), 1/3 and 1 per token are close: `one` is 0.000-0.019 under `interp` in eager runs (300 images, 420 to 840), and on TensorRT at 420 with one global window -0.006 [-0.012, -0.000] (1000 images; mean score change of the same object -0.008, nothing lost or invented). Since 2026-12-19 `one` is the default anyway (the user's call): every layer gets one position per patch, which is simpler to reason about, and the difference is far below what the user counts as noise.
 
+### Why the step matters in windowed layers and not in global ones (2026-12-21)
+
+`research/rope/survey.py` (stock 1008, 12 COCO images, per layer and head) and `research/box_fix/residual.py 1008s:ship --vit ...` (300 images, against stock 1008).
+- Q/K share per rotary band (high j 0-4, >= 0.1 rad per position; mid 5-9; low 10-15): windowed 0.34 / 0.27 / 0.39, global 0.39 / 0.26 / 0.35. The global layers do not keep their Q/K in the low bands.
+- Attention: windowed mean distance 9.4 cells, 24% of the mass within 3 cells (uniform: 6%); global 27 cells, 12% within 3 (uniform: 0.7%), 69% beyond 12 (layers 23, 31: 85%, 81%).
+- Stretching the positions changes the attention rows more in the global layers (total variation 0.41 at x3) than in the windowed ones (0.27 at x2.4), nearly all of it through the high band (0.39, 0.26; low band 0.005).
+- Global step (IoU to stock / lost / invented / AP): 1 0.959 / 7.6% / 84 / 0.703; 1/4 0.979 / 4.0% / 39 / 0.707; all positions 0: 0.939 / 13.1% / 79 / 0.691. At 672 stock every step is within 0.01 AP (interp 0.487, 1/3 0.477, 1 0.478, 1/4 0.478), off 0.449.
+- Windowed scale, all 28 layers: x1.5 0.950 / 6.1% / 101 / 0.709; x2.4 0.887 / 52.5% / 66 / 0.501; x0.5 0.901 / 33.1% / 57 / 0.629; off 0.773 / 97.1% / 46 / 0.047. x2.4 in only 4 windowed layers (6, 14, 22, 30 or 0-3): 0.963 / 5.4% / 61 / 0.707 and 0.961 / 5.0% / 59 / 0.701, like global x3.
+- Per layer the attention output (after o_proj) moves as much in both kinds: |delta| / |output| 0.40 global (x3), 0.38 windowed (x2.4).
+
+Conclusion: the low-band explanation is wrong, and so is "global layers do not care". A global layer is as step-sensitive as a windowed one (same band split, larger attention change, same output change); x2.4 in 4 windowed layers costs what x3 in the 4 global layers costs. The difference is the count: a wrong step in 28 layers compounds, in 4 it is a perturbation the rest of the network absorbs (even all 4 global layers at position 0: -0.015 AP). The effect grows with the distance of the step from 1/3, so 1/4 is closer to stock than 1; `one` stays (the user's call, within noise at 672).
+
 ### Minimum window (2026-12-19)
 
 Windows under 20 patches lose accuracy (16-18 patches cost about 0.02 AP@0.5 on people); from 20 up the loss was within noise and larger windows were never worse, so the stretched window never goes below 24, and below one window (imgsz < 336) the padded 24-window is kept.
