@@ -2,7 +2,7 @@
 
 Real-time open-vocabulary detection and instance segmentation with [SAM3](https://github.com/facebookresearch/sam3) on TensorRT, for edge GPUs and multi-camera video.
 
-`export.py` turns SAM3 into TensorRT engines (FP16, any square input size; it is trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
+`export.py` turns SAM3 into TensorRT engines (FP16, any input size `S` or `WxH`, each side trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
 
 **Tested on:** TensorRT 11.5, CUDA 13, Python 3.14, RTX 3050 Ti 4 GB, WSL2.
 
@@ -27,7 +27,7 @@ python3 export.py configs/text.txt                            # -> weight/sam3_6
 
 Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `max_rows`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
 
-The first `baked` export for a given size and class count traces the model into a template ONNX cached under `~/.cache/sam3-edge/baked/` (about 1 GB each); later class sets of the same count reuse it and only build the engine.
+The first `baked` export for a given size and class count traces the model into a template ONNX and builds a shell engine whose class text stays refittable, both cached under `~/.cache/sam3-edge/baked/` (about 1 GB each). Later class sets of the same count, batch profile and TensorRT only encode their text and refit those weights into a copy of the shell (`refit.py`): under a minute for the whole `export.py` run instead of 2-5 minutes, with the same detections and speed. A `trt_args` flag other than `--memPoolSize=workspace:` and `--builderOptimizationLevel=` falls back to a full `trtexec` build.
 
 `tools/manifest.py <config> [--set ...]` writes `manifest.json` for an engine built before it existed, without rebuilding.
 
@@ -35,7 +35,7 @@ The first `baked` export for a given size and class count traces the model into 
 
 An engine folder holds the TensorRT engine(s) and `manifest.json`. What SAM3-Edge writes:
 
-- **Input** `pixel_values`, fp32 `[B,3,S,S]`, RGB, resized straight to S x S (no letterbox), `(pixel - 127.5) / 127.5`; S is square and a multiple of 14.
+- **Input** `pixel_values`, fp32 `[B,3,H,W]`, RGB, resized straight to W x H (no letterbox), `(pixel - 127.5) / 127.5`; W and H are multiples of 14 (manifest `input.width`, `input.height`, plus `size` when square).
 - **Outputs** (`baked`) `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
 - **`baked`**: `sam3.engine`, N = classes x 200, the class names in `manifest.json` `classes.labels`.
 - **`text`** (`ovd/2`, split): `vit.engine` (`pixel_values` -> `fpn0`, `fpn1`, `fpn2`, once per image), `head.engine` (`fpn0-2` + `text_features` fp16 `[R,32,256]` + `text_mask` bool `[R,32]` -> `detections` `[R,200,6]` + `masks` `[R,200,36,36]`, R = rows 1..`max_rows`, one row per (image, class) pair, the class column is 0: the host sets it) and `text_encoder.engine` (tokenizer `facebook/sam3`, `input_ids` + `attention_mask` -> `text_features` + `text_mask`). The manifest has `backbone`, `head` and `classes.text_encoder` entries; the canonical definition is in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
@@ -63,7 +63,7 @@ export.py configs/text.txt   (once)
 
 **Prompt-free.** An empty `classes` exports a one-slot `baked` engine with a learned 8-token embedding (`prompts/object.pt`, label `object`) that finds objects of any class at the speed of a one-class engine; it does not name the class. A class entry `label@file.pt` bakes any other learned embedding in place of a word.
 
-**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build`; details in `research/NOTES.md` section 4.
+**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. The engine writes the generation of the text it read into the class column (`slot + 4 x generation`), so an app names each detection from the classes it was computed with; the plugin library is copied next to the engine and named in the manifest. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build` before the export; details in `research/NOTES.md` section 4.
 
 ### Input size
 
@@ -71,6 +71,7 @@ SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for 
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
+- **Non-square** (`--set imgsz=1344x672`) works end to end, but accuracy follows the pixel count, not the aspect: a square input with the same pixels is as accurate on 16:9 video (952: AP 0.667 vs 0.648 for 1344x672) at about the same speed (298 vs 278 ms; NOTES section 1).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning
@@ -85,6 +86,7 @@ Measurements, dead ends and the reasons behind these choices: [research/NOTES.md
 SAM3-Edge/
 ├── export.py        # SAM3 -> ONNX -> TensorRT from an export config, plus manifest.json
 ├── config.py        # reads the export configs, names the engine folder, fills in the manifest
+├── refit.py         # baked shell engines: build once with refittable class text, refit per class set
 ├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prompts/         # object.pt, the learned prompt-free embedding
@@ -107,7 +109,8 @@ SAM3-Edge/
 - The mask head runs stock SAM3's prompt cross-attention.
 - Default imgsz 672; recommended 336 / 672 / 1008.
 - Empty `classes` = prompt-free engine.
-- External-text prototype (`classes = external:K`, `plugin/`).
+- External-text prototype (`classes = external:K`, `plugin/`), with a generation tag in the class column.
+- `baked` exports refit a cached shell engine instead of building one (under a minute per class set).
 - Dual-licensed Apache-2.0 OR MIT.
 
 **2026-11**
