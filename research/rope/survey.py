@@ -1,4 +1,4 @@
-"""Where the SAM3 ViT puts its RoPE energy and how far it attends, per layer and head, stock 1008 (research/NOTES.md section 7, "Why RoPE steps matter").
+"""Where the SAM3 ViT puts its RoPE energy and how far it attends, per layer and head, stock 1008 (research/NOTES.md section 1, "RoPE").
 
 Per layer and head, over --n COCO val2017 images (stretched to 1008, stock: set_fix(False)): Q/K magnitude per rotary pair (pair p = dims 2p, 2p+1;
 p < 16 the x axis, p >= 16 the y axis, frequency j = p % 16, theta^(-j/16)), the band share of sum_p mean|q_p| * mean|k_p| (high j 0-4: 1..0.1 rad per

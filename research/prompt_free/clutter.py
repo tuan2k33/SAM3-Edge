@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clutter metrics and the containment post-process for class-less detections (research/NOTES.md section 4). Reads the dets_*.json files of
+"""Clutter metrics and the containment post-process for class-less detections (research/NOTES.md section 5). Reads the dets_*.json files of
 learn_prompt.py eval (500 val2017 images, top 100, xywh in original pixels), no GPU:
 
     .venv/bin/python research/prompt_free/clutter.py all_t8 noacc_t8 --post 0.8:0.5 0.9:0.25 n:n:0.003 0.9:0.25:0.003   (t:r:minarea, n = off)

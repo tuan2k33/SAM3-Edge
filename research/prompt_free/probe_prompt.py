@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Training-free class-agnostic text embeddings for the SAM3 detector (research/NOTES.md section 4, "Probe"): what the learned prompt is closest to
+"""Training-free class-agnostic text embeddings for the SAM3 detector (research/NOTES.md section 5, "Probe"): what the learned prompt is closest to
 among real words, and whether averaging / concatenating / adding class-name embeddings (in the [32,256] space after the text encoder) gets near it.
 
   prep   encode the word lists and the tokenizer words with the text encoder, nearest words to all_t8 / voc_t8, cache val2017 ViT features

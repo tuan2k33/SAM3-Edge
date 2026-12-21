@@ -50,7 +50,7 @@ export.py configs/baked.txt   (once per class set)
   -> weight/sam3_{imgsz}_baked_{classes}/sam3.engine        pixel_values -> detections + masks
 ```
 
-**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 10.
+**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 4.
 
 ```
 export.py configs/text.txt   (once)
@@ -61,7 +61,7 @@ export.py configs/text.txt   (once)
 
 **Prompt-free.** An empty `classes` exports a one-slot `baked` engine with a learned 8-token embedding (`prompts/object.pt`, label `object`) that finds objects of any class at the speed of a one-class engine; it does not name the class. A class entry `label@file.pt` bakes any other learned embedding in place of a word.
 
-**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build`; details in `research/NOTES.md` section 11.
+**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build`; details in `research/NOTES.md` section 4.
 
 ### Input size
 

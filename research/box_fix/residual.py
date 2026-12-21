@@ -1,4 +1,4 @@
-"""Where the box error left after fix = true comes from (research/NOTES.md section 5, "Residual after the fix").
+"""Where the box error left after fix = true comes from (research/NOTES.md section 2, "What is left").
 
 COCO val2017: the first --n images (by id) with a non-crowd label of person, car, dog or cup; prompts = those classes present (oracle). Eager FP16, NMS 0.6,
 every box >= 0.05 kept. Writes the detections of each run (normalised to the image) to output/box_residual/dets/<run>.npz; residual_vs1008.py compares

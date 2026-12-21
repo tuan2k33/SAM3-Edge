@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Learned class-agnostic prompt for the SAM3 DETR detector (research/NOTES.md section 4): the text features of one or more class slots are trained, the
+"""Learned class-agnostic prompt for the SAM3 DETR detector (research/NOTES.md section 5): the text features of one or more class slots are trained, the
 whole model frozen, so that the baked engine finds every object with no word. Steps, each its own process (GPU steps under flock):
 
   gt     COCO train2017 sample (boxes, category ids, crowd boxes) -> output/prompt_free_learned/gt_train.json (no GPU)

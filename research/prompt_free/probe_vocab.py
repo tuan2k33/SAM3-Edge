@@ -1,4 +1,4 @@
-"""Word lists for probe_prompt.py (research/NOTES.md section 4): everyday object nouns, stuff words, generic words, phrases."""
+"""Word lists for probe_prompt.py (research/NOTES.md section 5): everyday object nouns, stuff words, generic words, phrases."""
 
 OBJECTS = """
 backpack umbrella handbag tie suitcase frisbee skis snowboard ball kite bat glove skateboard surfboard racket bottle cup fork knife spoon bowl banana apple sandwich orange

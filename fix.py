@@ -1,11 +1,11 @@
-"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 5 and 6). Importing this module applies the two decoder box patches;
+"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 1 and 2). Importing this module applies the two decoder box patches;
 apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the default) = the 4 fixes, set_fix(False) = stock SAM3.
 
     BOX_SIZE_FIX  w, h of each query's reference box given in cells / 72 (the grid patch is switched by set_fix)
     RPB_CELLS     research only, default False: the RPB deltas (grid - box edge) given in cells / 72 (x H/72) before the log encoding
     BOX_XY_CELLS  research only, default False: the size patch also scales the box centre (x, y x H/72, the query in the 72 frame)
     GRID_FRAME    research only, default None: the RPB grid is arange(H) / GRID_FRAME (the cells placed in a GRID_FRAME-cell frame)
-    SIZE_GRID     research only, default None: the grid the size patch assumes instead of the real one (mis-states the size, research/NOTES.md section 5)
+    SIZE_GRID     research only, default None: the grid the size patch assumes instead of the real one (mis-states the size, research/NOTES.md section 2)
     VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
     GLOBAL_ROPE   RoPE step of the global layers: interp (stock: the grid squeezed into the trained 0..24 span, the default), one (one position per patch); research: third, quarter, off (all 0)
     WIN_ROPE_SCALE research only, default None: the windowed layers get positions 0..w-1 times this (research/rope)
@@ -33,7 +33,7 @@ _TRAIN_WINDOW = 24
 
 def resolve_window(choice, H):
     """VIT_WINDOW for a grid of H x H patches: auto (n = max(1, H // 24) windows per side of max(24, ceil(H / n)): the trained 24-window,
-    stretched instead of padded), 24 (stock: always 24, the grid padded to a multiple of 24), global (one window = H) or N (research/NOTES.md section 7)."""
+    stretched instead of padded), 24 (stock: always 24, the grid padded to a multiple of 24), global (one window = H) or N (research/NOTES.md section 1)."""
     if choice == "global": return H
     if choice == "auto":
         n = max(1, H // _TRAIN_WINDOW)

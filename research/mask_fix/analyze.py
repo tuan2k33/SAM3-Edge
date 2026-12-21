@@ -2,7 +2,7 @@
 
 Mask variants of one detection: full (mask logits before the 36 x 36 resize), m36 (the engine's 36 x 36 output resized to the frame), crop (what
 nvdsparsebbox_sam3.cpp + nvdsosd draw: the cells floor(x1)..ceil(x2) of the 36 x 36 mask stretched into the box), box (m36 cut at the box: the
-proposed parser crop). Prints the tables (summarised in research/NOTES.md section 9), writes vis/*.jpg next to this file.
+proposed parser crop). Prints the tables (summarised in research/NOTES.md section 3), writes vis/*.jpg next to this file.
 
     python research/mask_fix/analyze.py [--vis 8]"""
 import argparse, json, os, zipfile

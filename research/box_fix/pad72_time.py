@@ -1,4 +1,4 @@
-"""Eager FP16 cost of the pad72 idea (research/NOTES.md section 5, "Residual after the fix"): the ViT at imgsz, and the head (_Head.rows: DETR encoder,
+"""Eager FP16 cost of the pad72 idea (research/NOTES.md section 2, "What is left"): the ViT at imgsz, and the head (_Head.rows: DETR encoder,
 decoder, box/score and mask heads) at the imgsz grid against the head at the 72 x 72 grid of 1008 that pad72 runs, for 1 and 4 rows. Median of --iters
 after warm-up; let the GPU cool first.
 
