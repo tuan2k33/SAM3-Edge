@@ -1,7 +1,7 @@
 # SPRINT (2026-12-21)
 
 ## Doing
-- Nothing running. Code is ahead of the engines: `fix.py` now gives the global ViT layers `interp` and the default imgsz is 672, but every engine in `weight/` is an older 420 build (global RoPE `one`). Re-export what is used: `python3 export.py configs/baked.txt` (empty `classes` = prompt-free), `configs/text.txt`.
+- Engines re-exported at 672 + `interp` (2026-12-22): `weight/sam3_672_baked_{person,object,car_truck}`, `sam3_672_text`. Next: check them with `tools/compare.py`, point deepstream-ovd's configs at them and run its pipelines briefly.
 
 ## Next
 - **Non-square inputs** (priority): `W x H` for camera aspect ratios; grids that are whole 24-windows (1:1, 2:1, 4:1), squash vs pad, judged against the 1008 output of the same frames.
@@ -15,8 +15,7 @@
 - Compound prompts: `person` vs `person using phone`, `person walking a dog`, `person riding a bicycle` on a street video: does the score select the right people or every person?
 - Measure the CPU side of masks in deepstream-ovd (copy to host, parser resample, nvdsosd): `run_baked.py` fps with masks vs `output-instance-mask=0`.
 - Later: masks against the 1008 mask (NOTES section 3); 960/p20 vs 672/p14 box tightness; `pad72` on TensorRT.
-- SA-Co/Gold (SAM3's own benchmark: concept prompts, many per image):
-  1. Fetch the dataset pages (Hugging Face / Roboflow / Meta) and list for the user the terms of the images and annotations (licence, commercial use, redistribution); the user accepts them, never the agent.
-  2. Download into `test/data/saco_gold` (only new files), a loader next to `tools/compare.py`.
-  3. Stock 1008 vs `fix = true` at 336 / 672 against the 1008 output (the usual bias / scatter / lost / invented table), plus one row of stock 1008 vs the GT for reference.
-  4. Prompt-free and compound prompts on the same set.
+- SA-Co/Gold: SA-1B subset done (NOTES section 2; annotations and SA-1B images in `test/data/saco_gold`, terms accepted by the user on Hugging Face). Next:
+  1. Faster runner before more runs: images resized once per size and cached as uint8 on ext4 (`~/.dev/cache/saco`), loaded by a `DataLoader` with workers, ViT and head as TensorRT `text` engines (ViT batched over images, head over phrases), eager only to spot-check a few images.
+  2. The 6 MetaCLIP subsets: images from Roboflow (needs a `ROBOFLOW_API_KEY` in secrets).
+  3. Prompt-free and masks on the same set.
