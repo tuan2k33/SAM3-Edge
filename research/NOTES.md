@@ -148,18 +148,7 @@ One class survives, the rest go to ~0. **The class is lost in the DETR encoder**
 - Dropped: 4 slots trained jointly (0.681 vs 0.731, +18 ms); 3 or 32 tokens; more epochs; accessory-free training; post-processes (containment -0.15 recall, min area -0.095); a point grid through the tracker (15 x 15 points, mask R 0.62 raw / 0.48 after the host post-process no pipeline runs, 122 ms vs 79).
 - Not tried: aux losses on earlier decoder layers, more data (LVIS, Objects365), a score calibration term.
 
-**OWLv2 objectness (not integrated)**: OWLv2 B/16 image-only (box + objectness head, no text), 960, Apache-2.0, exported as a one-class `ovd/1` engine (`objectness/export_owlv2.py`): 47 ms b1 TensorRT, 184 MB.
-
-| Unseen classes (60 non-VOC, 500 images) | AR@100 | R@0.5 | class-less AP50 | time |
-|---|---|---|---|---|
-| OWLv2 960 image-only | 0.627 | 0.872 | 0.40 | 47 ms TRT |
-| D-FINE-S (COCO-supervised, reference) | 0.625 | | 0.74 | |
-| SAM3 prompt-free 420 | 0.447 | 0.708 | 0.47 | 79 ms TRT |
-| Grounding DINO tiny `object.` / MM-GDINO tiny / OmDet-Turbo `object` | 0.584 / 0.522 / 0.566 | | | 261 / - / 54 ms eager |
-
-- OWLv2 finds more, SAM3 ranks better and gives masks. OWLv2 only works at 960 (768: 0.385, 640: 0.219 AR@100) and needs bilinear resizing (nearest-like: 0.474 vs 0.593; deepstream-ovd's configs set `scaling-filter=1`); one box per patch, host NMS.
-- Licence (2026-12-21): out = CutLER (CC BY-NC-SA), GGN (CC BY-NC), FreeSOLO (NVIDIA NC), YOLO-World (GPL-3.0), YOLOE / Ultralytics / FastSAM (AGPL-3.0); usable = OWLv2, Grounding DINO, OmDet-Turbo, SAM/SAM 2, OLN, LDET, UDOS, GOOD, RT-DETR / D-FINE / RF-DETR.
-- Next if wanted: the 960 engine in deepstream-ovd with a threshold set on real frames; for < 10 ms distil it into a one-class D-FINE-S/M.
+**Other class-agnostic detectors** (OWLv2 objectness, Grounding DINO, OmDet-Turbo, D-FINE on the seen/unseen COCO protocol; exporter, scripts and results): moved to ModelTemplate `Objectness/`. OWLv2 960 image-only finds more unseen objects (AR@100 0.627 vs 0.447) at 47 vs 79 ms, without masks.
 
 ## 6. Speed: where the time goes and pruning (`profile/`, `prune/`)
 
