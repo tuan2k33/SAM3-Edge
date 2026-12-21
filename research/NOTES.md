@@ -167,6 +167,33 @@ What the constructions showed (dev recall, all):
 - **Arithmetic**: `object` + a (mean - `object`) peaks at a = 1 (the mean itself) and falls off beyond (a = 3: 0.31-0.58); subtracting stuff words (sky, wall, floor, ...) never helps by more than noise (0.69 at b = 0.25, falling to 0.50-0.67 at b = 1); adding the first principal direction of the name embeddings to `object` helps only a little over `object` itself (0.60 at 4 sd, 0.41-0.54 below that) and stays far under the mean. Frequency weighting (0.62) is worse than the flat mean (0.66).
 - Every real-embedding prompt has the word prompts' score problem: AP@0.5 0.04-0.10, the pooled prompts keep no detection at all at score >= 0.3 (0.0 dets per image; `all_t8` 7.9, `voc_t8` 4.9), so they need a very low threshold and a host that keeps 100 boxes per image; only training moves the scores (AP 0.47). If a training-free general prompt is wanted, use the one-token mean of the VOC (or any ~20 everyday) names, with a low score threshold; for the trained prompt's recall and scores, train.
 
+### One slot + query classification (2026-12-21)
+
+**Verdict: no.** One `all_t8` slot cannot be turned into an 80-class detector by scoring its decoder queries against the class names, and neither can one slot holding all 80 names. `research/prompt_free/classify_queries.py`, COCO val2017 first 500 images, imgsz 420, fix = true, FP16, per class pycocotools AP (mean over the 80 classes; top 300 (query, class) pairs per image, NMS 0.7 per class, top 100).
+
+| | slots | mAP | AP@0.5 | person | car | truck | bus | dog | cat |
+|---|---|---|---|---|---|---|---|---|---|
+| (a) 80 class names, one slot each | 80 | 0.384 | 0.591 | 0.398 / 0.655 | 0.251 / 0.470 | 0.300 / 0.551 | 0.570 / 0.828 | 0.819 / 1.000 | 0.892 / 0.988 |
+| (b) `all_t8`, sigmoid(class logit) | 1 | 0.008 | 0.009 | 0.031 / 0.050 | 0.003 / 0.005 | 0.003 / 0.003 | 0.008 / 0.009 | 0.030 / 0.039 | 0.013 / 0.015 |
+| (b) objectness x softmax over classes | 1 | 0.009 | 0.011 | 0.035 / 0.059 | 0.004 / 0.005 | 0.003 / 0.003 | 0.007 / 0.008 | 0.037 / 0.049 | 0.010 / 0.011 |
+| (b) objectness x sigmoid(class logit) | 1 | 0.008 | 0.009 | 0.028 / 0.045 | 0.002 / 0.003 | 0.003 / 0.003 | 0.008 / 0.009 | 0.032 / 0.041 | 0.012 / 0.013 |
+| (c) word `object`, same three | 1 | 0.001-0.004 | 0.002-0.006 | 0 | 0 | 0 | 0 | 0 | 0 |
+| (d1) 80 names concatenated (257 tokens), one softmax | 1 | 0.008 | 0.010 | 0.000 / 0.001 | 0.001 / 0.001 | 0.017 / 0.019 | 0.003 / 0.004 | 0.001 / 0.001 | 0.002 / 0.002 |
+| (d2) per-name softmax, outputs summed | 1 | 0.000 | 0.000 | 0 | 0 | 0 | 0 | 0 | 0 |
+| (d3) per-name softmax, outputs averaged | 1 | 0.007 | 0.009 | 0.000 / 0.000 | 0.001 / 0.001 | 0.004 / 0.004 | 0.001 / 0.001 | 0.001 / 0.001 | 0.001 / 0.001 |
+
+Class cells are AP / AP@0.5. The d rows are sigmoid(class logit) alone; multiplying in the single presence score makes them worse (d1 0.003, d3 0.002).
+
+- **How the score is computed** (`Sam3DotProductScoring`): `text_mlp` + residual + LayerNorm per text token, mean pool over the valid tokens, `text_proj`; `query_proj(query) . that * 1/16`, clamped to +-12. The DETR encoder only fuses text into the image, never the other way: the text features that reach the scoring are the text encoder's own (checked: delta 0.0, and the formula reproduces the model's logits exactly on a class's own slot). So the class vectors for (b) are exact, and the only difference with (a) is which prompt the queries were decoded under.
+- **Why (b) fails**: the queries of the `all_t8` slot carry "an object here", not "which one". Of the 2691 ground-truth boxes that some query covers at IoU >= 0.5, the right class is the argmax for 9.7% and in the top 5 for 28.1% (chance 1.25% and 6.25%); with the word `object` 0.5% and 4.1%. The class information is injected by the prompt through the cross-attention, so a query decoded under another prompt has none of it. Similar classes are not the issue (car and truck both sit at 0.003); everything is near chance.
+- **Why (d) fails**: put in one slot, the names compete (d1) or flood (d2) the cross-attention: the model was trained with one concept per prompt and the DETR is not built to read 80 of them at once. Nothing breaks mechanically (the text side has no positional embedding, any length goes through; the 12 text cross-attentions are `detr_encoder.layers[*].cross_attn` and `detr_decoder.layers[*].text_cross_attn`; with a single span the block-wise version reproduces the stock logits to 0.2 in FP16), the output is just meaningless. Per-span softmax with a sum (d2) saturates every query; averaging (d3) is d1 diluted. The presence token is one number for the whole slot, so it cannot help either.
+- **Time** (ms per image, decode only, same sync-and-time loop, shared laptop GPU, not cooled; the a/b and d runs are separate processes): (a) 80 slots in 16 passes of 5 = 1001; (b) 1 slot + [200 x 256]x[256 x 80] matmul = 60.5; d1 64.0, d2 71.6, d3 71.0 (257 text tokens instead of 8 cost about +4 ms). (a) is linear in N; the others are flat, but the quality is missing.
+
+What to try next, in order of how likely it is to work:
+1. **Group slots, not one**: cluster the 80 name embeddings into 4-8 groups and give each group a trained prompt (`learn_prompt.py train --slots K`, with the group as the target instead of "any object"), then label inside a group by the dot product. A group slot's queries at least know the neighbourhood (vehicle, animal, ...), which is what (b) lacks. Test first with hand groups (`voc_s4_t8` exists) before clustering.
+2. **A small trained projection on cached queries** of the one slot (200 x 256 -> 80, linear or 2-layer MLP, trained on COCO train with the query-to-ground-truth match of `learn_prompt.py`): the 28% top-5 says the class information is mostly absent, so expect a modest gain; cheap (cache the queries, no ViT or DETR in the loop) and it measures how much class information the `all_t8` queries hold.
+3. **Train the prompt and the class heads together** (a slot told "object" whose queries must also be class-separable, multi-label loss on the class logits): the only version where one slot can reach (a); it is a training project, not a probe.
+
 ### Less clutter: accessory-free training and post-processes (2026-12-21)
 
 
