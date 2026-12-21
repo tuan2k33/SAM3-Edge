@@ -59,9 +59,19 @@ export.py configs/text.txt   (once)
   -> head.engine           fpn0-2 + text_features + text_mask (rows) -> detections + masks
 ```
 
-**Prompt-free** is research (`research/prompt_free/`, `research/NOTES.md` section 4). A class entry `label@file.pt` bakes a trained text embedding in place of a word: `export.py configs/baked.txt --set classes=object@output/prompt_free_learned/all_t8.pt` gives a one-slot `baked` engine that finds objects of any class. On COCO it matches the 80 true class names in recall (box R@0.5 (top 100) 0.75) at the speed of a one-class engine. `learn_prompt.py` trains the embedding. The older grid of points through the SAM3 tracker is parked.
+**Prompt-free** (research, `research/prompt_free/`): a class entry `label@file.pt` bakes a trained text embedding in place of a word, e.g. `--set classes=object@output/prompt_free_learned/all_t8.pt` gives a one-slot `baked` engine that finds objects of any class at the speed of a one-class engine.
 
-**Speed knobs.** SAM3 was trained at 1008 only. The exporter rebuilds the position embeddings for the chosen `imgsz` and puts the decoder back into the trained 72 x 72 geometry (cell grid and box size), so boxes stay centred and the right size. The fixes are judged against the stock 1008 model's own output, not against COCO labels (SAM3 is a general model, not a perfect COCO one): the goal is the 1008 behaviour at a smaller size. Smaller is much faster (1008 -> 420 is about 2.9x) and loses small objects. Recommended sizes are 336, 672 (the default) and 1008: their grid (24, 48, 72 patches) is a whole number of the trained 24 x 24 ViT windows, so the ViT runs exactly as trained. Other sizes (multiples of 14, 280 at least) work through the stretched window below, 25-30% faster than the stock padding, but outside the trained window size. Pruning ViT sub-blocks buys more speed (16 blocks: about 20%), but which blocks can go depends on the classes: a list ranked on person/car/chair cost `person` 0.03 AP@0.5 at 420 and `dog` 0.25. So it is done per config: `python prune.py configs/baked.txt --images DIR` ranks the 64 sub-blocks on your images against the unpruned model's own detections (no labels needed), keeps those whose mean score drop stays under `--max-drop` (0.02) with no object lost or invented, writes them into `configs/baked_pruned.txt` and builds and times that engine (about 6 blocks: 6-8% faster for at most 0.01 AP@0.5 on person/dog/cat/car at 420; rank on 20+ images with your class mix). The ViT attends in 24 x 24-patch windows, and the stock model pads the grid (imgsz / 14) up to a multiple of 24 (so 700 cost as much as 1008's 72 x 72 grid). With `fix = true` (default) the window is stretched over the grid instead: one window for imgsz 336-658, 2 x 2 for 672-994, 3 x 3 of 24 at 1008, the padded 24-window below 336. 700: 204 -> 150 ms at the same accuracy; 420: 90 -> 67 ms (batch 4: 328 -> 215 ms), also at the same accuracy. `--set fix=false` exports stock SAM3 (no box patches either) for comparison.
+### Input size
+
+SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for the chosen `imgsz` and puts the decoder back into the trained 72 x 72 geometry; the fixes aim at the stock 1008 model's behaviour at a smaller size. Smaller is much faster (1008 -> 420: about 2.9x) and loses small objects.
+
+- **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
+- **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
+- `--set fix=false` exports stock SAM3 for comparison.
+
+### Pruning
+
+Which ViT sub-blocks can go depends on the classes, so it is done per config: `python prune.py configs/baked.txt --images DIR` ranks the 64 sub-blocks on your images against the unpruned model's own detections (no labels needed), writes the list into `configs/baked_pruned.txt` and builds that engine. About 6 blocks: 6-8% faster for at most 0.01 AP@0.5. Rank on 20+ images with your class mix.
 
 Measurements, dead ends and the reasons behind these choices: [research/NOTES.md](research/NOTES.md).
 
@@ -74,35 +84,31 @@ SAM3-Edge/
 ├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prune.py         # find the ViT sub-blocks a config can do without, write <config>_pruned.txt, build it
-├── tools/           # bench_head.py (head.engine memory and ms per row count), compare.py (engines on COCO val2017: AP, per-object diff, paired bootstrap), vis.py (diff panels), bench.py (TensorRT timing), manifest.py (manifest.json for an existing engine)
+├── tools/           # compare.py (engines on COCO val2017, per object), vis.py, bench.py, bench_head.py, check_split.py, manifest.py
 ├── test/            # bus.jpg and the data symlink (COCO val2017 for tools/ and research/)
-├── research/        # NOTES.md (what was tried and measured, and why) and the experiments behind it: box_fix/, window/, prune/, mask_fix/, profile/, prompt_free/
+├── research/        # NOTES.md (what was tried, kept and dropped) and the scripts behind it
 └── weight/, output/ # engines and outputs (not in git)
 ```
 
 ## Updates
 
 **2026-12**
-- Modes renamed to the class modes of the contract: `set-classes` -> `baked`, `open-text` -> `text` (configs `baked.txt`, `text.txt`; folders `sam3_{imgsz}_baked_{classes}`, `sam3_{imgsz}_text`). Rename existing engine folders and set `source.mode` in their `manifest.json`, or rerun `tools/manifest.py`.
-- Every engine folder carries a `manifest.json` (contract `ovd/1`); `export.py` no longer writes `config_infer.txt` and `labels.txt`. The DeepStream pipelines moved out of this repository. Prompt-free is parked in `research/prompt_free/`.
+- Modes renamed to the contract's class modes: `set-classes` -> `baked`, `open-text` -> `text`. Every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`); `config_infer.txt` and `labels.txt` are gone. `text` is split into `vit.engine`, `head.engine` and `text_encoder.engine`.
+- The DeepStream pipelines moved to [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
+- Export settings live in `configs/<mode>.txt`; `prune.py` replaces the fixed `--prune` list.
+- `fix = true` (default) adds the stretched ViT window and per-patch RoPE to the box fixes. The mask head runs the prompt cross-attention of stock SAM3. Re-export to get them.
+- Default imgsz 672; recommended sizes 336 / 672 / 1008.
 - Dual-licensed Apache-2.0 OR MIT.
-- Export settings live in `configs/<mode>.txt` (`export.py <config> [--set key=value]`) instead of command-line flags. `--prune` and its fixed list are gone: `prune.py` finds the sub-blocks to leave out for your classes and images.
-- `tools/`: `compare.py` (engines on COCO val2017: AP, per object, paired bootstrap), `vis.py`, `bench.py`. Research notes in `research/NOTES.md`.
-- `fix = true` (the default) holds all four imgsz != 1008 fixes: the two decoder box patches, the trained 24 x 24 ViT window stretched to cover the grid instead of padded (windows under 20 patches lose accuracy, so it never goes below 24), and RoPE positions one per patch in all 32 ViT layers. Re-export to get them; 420 `person` on COCO val2017: AP@0.5 0.664 -> 0.665, 90 -> 67 ms per frame (batch 4: 328 -> 215 ms). `fix = false` exports stock SAM3 for comparison.
-- The mask head runs the prompt cross-attention of stock SAM3 that the exporter used to leave out: 420 `person` on COCO val2017, mask IoU 0.654 -> 0.675 on the same boxes. Re-export to get it.
 
 **2026-11**
-- One `export.py` for everything; every engine outputs detections and masks. `SAM3Fixed/` and `SAM3Open/` are gone.
-- Boxes are the right size at any imgsz: the decoder is put back into its trained 72 x 72 geometry (grid and box size). `person` @420 on COCO val2017: AP@0.5 0.49 -> 0.65. Re-export to get it.
-- Engines take an fp32 image (an fp16 input gave no detections in `nvinfer`); `imgsz` is trimmed down to a multiple of 14.
-- Research moved to `research/`, MIT license.
+- One `export.py` for everything; every engine outputs detections and masks.
+- Boxes are the right size at any imgsz (decoder back in its trained 72 x 72 geometry). Engines take an fp32 image.
 
 **2026-10**
-- Box-centre fix at imgsz != 1008 (decoder grid ends at the trained 71/72).
+- Box-centre fix at imgsz != 1008.
 
 **2026-08**
-- Input sizes other than 1008 (square, multiple of 14; not recommended below 280).
-- Engines in one shared `weight/` folder.
+- Input sizes other than 1008; engines in one shared `weight/` folder.
 
 **2026-06**
 - First release, dynamic batch, score gated by the presence token.
