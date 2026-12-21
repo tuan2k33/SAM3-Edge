@@ -99,8 +99,8 @@ Both fixes shipped; 420 `person` on COCO: mask IoU vs GT 0.545 -> 0.675, area vs
 | Finding | Number |
 |---|---|
 | no shift in the model: mask centroid vs box, GT and the 1008 mask | within 0.004 of the box (≤ 0.5 px at 420); engine vs eager IoU 0.996 |
-| the shrink was the DeepStream parser (whole cells floor(x1)..ceil(x2) stretched over the box); now bilinear over the exact box at ceil(cells x 2) (in deepstream-ovd's parser) | area 0.64-0.75 -> ~0.9 of GT |
-| the mask head's prompt cross-attention (the wrapper had skipped it); with it the wrapper equals transformers' `Sam3Model` (`mask_fix/hf_check.py`) | mask IoU 0.999-1.000 (without 0.943-0.980), cost < 1% |
+| the parser samples the mask bilinearly over the exact box at ceil(cells x 2) (deepstream-ovd); whole cells floor(x1)..ceil(x2) stretched over the box shrink it | area ~0.9 of GT, against 0.64-0.75 |
+| the mask head runs the prompt cross-attention, so the wrapper equals transformers' `Sam3Model` (`mask_fix/hf_check.py`) | mask IoU 0.999-1.000 (without it 0.943-0.980), cost < 1% |
 | 36 x 36 output vs full-resolution logits | -0.07-0.09 mask IoU, most at 1008 and small objects; a larger mask changes the contract |
 
 Open: masks against the 1008 masks.

@@ -97,12 +97,15 @@ SAM3-Edge/
 ## Updates
 
 **2026-12**
-- Modes renamed to the contract's class modes: `set-classes` -> `baked`, `open-text` -> `text`. Every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`); `config_infer.txt` and `labels.txt` are gone. `text` is split into `vit.engine`, `head.engine` and `text_encoder.engine`.
-- The DeepStream pipelines moved to [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
-- Export settings live in `configs/<mode>.txt`; `prune.py` replaces the fixed `--prune` list.
-- `fix = true` (default) adds the stretched ViT window to the box fixes. The mask head runs the prompt cross-attention of stock SAM3. Re-export to get them.
-- Default imgsz 672; recommended sizes 336 / 672 / 1008. The global ViT layers keep stock SAM3's RoPE step (`fix = true` is now the identity at 1008).
-- Empty `classes` = prompt-free engine. External-text prototype (`classes = external:K`, `plugin/`).
+- Class modes `baked` and `text` (formerly `set-classes`, `open-text`); every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`).
+- `text` is three engines: `vit.engine`, `head.engine`, `text_encoder.engine`.
+- The DeepStream pipelines live in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
+- Export settings in `configs/<mode>.txt`; pruning per config with `prune.py`.
+- `fix = true` (default) adds the stretched ViT window to the box fixes; at 1008 it gives stock SAM3's detections exactly. Re-export to get it.
+- The mask head runs stock SAM3's prompt cross-attention.
+- Default imgsz 672; recommended 336 / 672 / 1008.
+- Empty `classes` = prompt-free engine.
+- External-text prototype (`classes = external:K`, `plugin/`).
 - Dual-licensed Apache-2.0 OR MIT.
 
 **2026-11**
