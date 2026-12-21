@@ -28,6 +28,7 @@ import math
 import os
 import shlex
 import subprocess
+import sys
 import time
 import types
 
@@ -63,6 +64,10 @@ class Zero(nn.Module):
         return (z, None) if self.pair else z
 
 
+def hw(imgsz):
+    return (imgsz, imgsz) if isinstance(imgsz, int) else (imgsz[1], imgsz[0])
+
+
 def _sine_pos_enc(B, H, W, device, dtype, num_pos_feats=128, temp=10000):
     scale = 2 * math.pi
     y = torch.arange(1, H+1, dtype=dtype, device=device).view(1,H,1).expand(B,H,W)
@@ -95,7 +100,7 @@ class _VisionEncoder(nn.Module):
         self.neck        = sam3.vision_encoder.neck
 
         ps = bb.config.patch_size
-        Hp = Wp = imgsz // ps
+        Hp, Wp = (n // ps for n in hw(imgsz))
         self.Hp, self.Wp = Hp, Wp
         D = bb.config.hidden_size
 
@@ -219,8 +224,9 @@ class _Head(nn.Module):
         self.prompt_cross_attn_norm = sam3.mask_decoder.prompt_cross_attn_norm
         self.pixel_decoder = sam3.mask_decoder.pixel_decoder
         self.instance_proj = sam3.mask_decoder.instance_projection
-        self.Hp = self.Wp = imgsz // sam3.vision_encoder.backbone.config.patch_size
-        self.register_buffer("scale", torch.tensor([imgsz, imgsz, imgsz, imgsz], dtype=torch.float32))
+        H, W = hw(imgsz)
+        self.Hp, self.Wp = H // sam3.vision_encoder.backbone.config.patch_size, W // sam3.vision_encoder.backbone.config.patch_size
+        self.register_buffer("scale", torch.tensor([W, H, W, H], dtype=torch.float32))
         self.register_buffer("first_token", torch.arange(CTX_LEN) == 0)
 
     def _prompt_cross_attn(self, enc_hidden, text_features, text_mask):
@@ -323,25 +329,29 @@ class TemplateSam3Wrapper(nn.Module):
 
 class _ExternalText(torch.autograd.Function):
     """ONNX node OvdExternalText (plugin/external_text.cpp): text_features [K,32,256] fp16 + text_mask [K,32] bool copied on every run from the buffer the
-    host fills with ovd_set_text; dynamic adds a size tensor and gives k rows (k set at runtime, at most K). Eager: zeros."""
+    host fills with ovd_set_text, and gen [1] fp16, the generation of those features (ovd_text_version() % 8); dynamic adds a size tensor before gen and gives
+    k rows (k set at runtime, at most K). Eager: zeros."""
 
     @staticmethod
     def forward(ctx, anchor, K, dynamic):
-        return anchor.new_zeros(K, CTX_LEN, 256), torch.zeros(K, CTX_LEN, dtype=torch.bool, device=anchor.device)
+        return anchor.new_zeros(K, CTX_LEN, 256), torch.zeros(K, CTX_LEN, dtype=torch.bool, device=anchor.device), anchor.new_zeros(1)
 
     @staticmethod
     def symbolic(g, anchor, K, dynamic):
-        outs = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=int(dynamic), plugin_version_s="1", plugin_namespace_s="", outputs=3 if dynamic else 2)
-        feat, mask = outs[0], outs[1]
+        outs = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=int(dynamic), plugin_version_s="2", plugin_namespace_s="", outputs=4 if dynamic else 3)
+        feat, mask, gen = outs[0], outs[1], outs[-1]
         rows = None if dynamic else K
         feat.setType(anchor.type().with_sizes([rows, CTX_LEN, 256]))
         mask.setType(anchor.type().with_dtype(torch.bool).with_sizes([rows, CTX_LEN]))
-        return feat, mask
+        gen.setType(anchor.type().with_sizes([1]))
+        return feat, mask, gen
 
 
 class ExternalSam3Wrapper(nn.Module):
     """baked with external text (classes = external:K[:dynamic]): Sam3Wrapper with the constants replaced by the OvdExternalText plugin, so the classes change
-    at runtime without a rebuild. dynamic: the DETR runs B*k rows for the k classes set, the outputs are padded back to K slots (zero scores)."""
+    at runtime without a rebuild. The class column carries the generation tag: slot + K * gen (gen = ovd_text_version() % 8 of the features this run read),
+    so the host names a detection from the classes it was computed with. dynamic: the DETR runs B*k rows for the k classes set, the outputs are padded back
+    to K slots (zero scores)."""
 
     def __init__(self, sam3, imgsz, K, dynamic):
         super().__init__()
@@ -352,9 +362,11 @@ class ExternalSam3Wrapper(nn.Module):
 
     def forward(self, pixel_values):
         B = pixel_values.shape[0]
-        feat, mask = _ExternalText.apply(self.anchor, self.K, self.dynamic)
+        feat, mask, gen = _ExternalText.apply(self.anchor, self.K, self.dynamic)
+        tag = torch.cat([gen.new_zeros(5), gen * self.K])
         if not self.dynamic:
-            return self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
+            det, masks = self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
+            return det + tag, masks
         k = feat.shape[0]
         c = self.core
         rep = lambda t: t.unsqueeze(1).expand(-1, k, *t.shape[1:]).flatten(0, 1)
@@ -366,7 +378,7 @@ class ExternalSam3Wrapper(nn.Module):
         cls_id = self.cls_ids[:k].to(scores.dtype).view(1, -1, 1).expand_as(scores)
         det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
         pad = self.K - k
-        det = F.pad(det, (0, 0, 0, 0, 0, pad))
+        det = F.pad(det, (0, 0, 0, 0, 0, pad)) + tag
         masks = F.pad(masks.unflatten(0, (B, k)), (0, 0, 0, 0, 0, 0, 0, pad))
         return det.flatten(1, 2), masks.flatten(1, 2)
 
@@ -508,6 +520,46 @@ def bake_text(template, out, text_features, text_mask):
     print(f"[Bake] {out} from {template}  ({time.perf_counter() - t0:.0f}s)")
 
 
+def shell_key(args):
+    import hashlib, json, tensorrt
+    try:
+        gpu = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader", "-i", "0"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        gpu = ""
+    return hashlib.sha256(json.dumps([tensorrt.__version__, gpu, args.min_batch, args.opt_batch, args.max_batch, args.trt_args]).encode()).hexdigest()[:12]
+
+
+def start_refit(shell, engine_path, tdir, text_features, text_mask):
+    import numpy as np
+    npz = os.path.join(tdir, "text.npz")
+    np.savez(npz, text_features=text_features, text_mask=text_mask)
+    print(f"[Shell] reuse {shell}")
+    return subprocess.Popen([sys.executable, os.path.join(ROOT, "refit.py"), "refit", shell, engine_path, npz]), npz
+
+
+def finish_refit(job):
+    proc, npz = job
+    if proc.wait():
+        raise RuntimeError("refit failed")
+    os.remove(npz)
+
+
+def build_baked(args, onnx_path, engine_path, tdir, text_features, text_mask):
+    """A refit of the cached shell engine of this template (refit.py): the shell is built once per template, batch profile, trt_args, TensorRT and GPU,
+    with the class text refittable; each class set then takes seconds instead of a build. Falls back to trtexec when trt_args has a flag refit.py does not
+    translate. With the shell already there, export_baked starts the refit before writing the ONNX instead (start_refit)."""
+    (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
+    shell = os.path.join(tdir, f"shell_{shell_key(args)}.engine")
+    tool = [sys.executable, os.path.join(ROOT, "refit.py")]
+    if not os.path.exists(shell):
+        rc = subprocess.run(tool + ["build", onnx_path, shell, "--batch", str(mn), str(op), str(mx), "--hw", str(H), str(W), "--trt-args", args.trt_args]).returncode
+        if rc == 2:
+            return run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")}, shlex.split(args.trt_args))
+        if rc:
+            raise RuntimeError("shell build failed")
+    finish_refit(start_refit(shell, engine_path, tdir, text_features, text_mask))
+
+
 def export_baked(args):
     if not args.classes:
         args.classes = args.cfg["classes"] = [PROMPT_FREE]
@@ -518,7 +570,7 @@ def export_baked(args):
     ext = config.external(args.classes)
     if ext:
         wrapper = ExternalSam3Wrapper(model, args.imgsz, *ext).to(args.device).eval()
-        dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
+        dummy = torch.randn(1, 3, *hw(args.imgsz), device=args.device)
         with torch.no_grad():
             detections, masks = wrapper(dummy)
         print(f"[Check] detections {tuple(detections.shape)} expect [1,{ext[0] * Q},6]; masks {tuple(masks.shape)}")
@@ -538,7 +590,7 @@ def export_baked(args):
         else:
             os.makedirs(tdir, exist_ok=True)
             wrapper = TemplateSam3Wrapper(model, n, args.imgsz).to(args.device).eval()
-            dummy = (torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device), text_embeds, attn_masks > 0)
+            dummy = (torch.randn(1, 3, *hw(args.imgsz), device=args.device), text_embeds, attn_masks > 0)
             with torch.no_grad():
                 detections, masks = wrapper(*dummy)
             print(f"[Check] detections {tuple(detections.shape)} expect [1,{n * Q},6]; masks {tuple(masks.shape)}; "
@@ -551,14 +603,25 @@ def export_baked(args):
             onnx_to_fp16(tmp, tmp)
             os.replace(tmp, template)
         free_memory()
-        bake_text(template, onnx_path, text_embeds.float().cpu().numpy(), (attn_masks > 0).cpu().numpy())
+        text_features, text_mask = text_embeds.float().cpu().numpy(), (attn_masks > 0).cpu().numpy()
+        shell = os.path.join(tdir, f"shell_{shell_key(args)}.engine")
+        job = start_refit(shell, engine_path, tdir, text_features, text_mask) if not args.skip_trt and os.path.exists(shell) else None
+        bake_text(template, onnx_path, text_features, text_mask)
     free_memory()
 
     config.write_manifest(args.cfg, out_dir)
-    if not args.skip_trt:
-        S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
+    if not args.skip_trt and not ext and job:
+        finish_refit(job)
+    elif not args.skip_trt and not ext:
+        build_baked(args, onnx_path, engine_path, tdir, text_features, text_mask)
+    elif not args.skip_trt:
+        (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
         extra = shlex.split(args.trt_args) + ([f"--staticPlugins={PLUGIN_LIB}"] if ext else [])
-        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, extra)
+        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")}, extra)
+    if ext:
+        import shutil
+        shutil.copyfile(PLUGIN_LIB, os.path.join(out_dir, "libovd_text.so"))
+        print(f"[Plugin] {os.path.join(out_dir, 'libovd_text.so')}")
 
 
 def export_text_encoder(model, processor, args, out_dir):
@@ -590,7 +653,7 @@ def export_text(args):
 
     backbone = BackboneWrapper(model, args.device, S).to(args.device).eval()
     head = HeadWrapper(model, args.device, S).to(args.device).eval()
-    dummy_pixels = torch.randn(1, 3, S, S, device=args.device)
+    dummy_pixels = torch.randn(1, 3, *hw(S), device=args.device)
     with torch.no_grad():
         fpn0, fpn1, fpn2 = backbone(dummy_pixels)
         rep = lambda t: t.expand(2, *t.shape[1:]).contiguous()
@@ -614,11 +677,12 @@ def export_text(args):
     if not args.skip_trt:
         extra = shlex.split(args.trt_args)
         build_text_encoder(args, text_onnx, extra)
-        B, g = args.max_batch, S // 14
+        (H, W), B = hw(S), args.max_batch
+        gh, gw = H // 14, W // 14
         run_trtexec(vit_onnx, vit_onnx.replace(".onnx", ".engine"),
-                    {"pixel_values": (f"{args.min_batch}x3x{S}x{S}", f"{args.opt_batch}x3x{S}x{S}", f"{B}x3x{S}x{S}")}, extra)
+                    {"pixel_values": (f"{args.min_batch}x3x{H}x{W}", f"{args.opt_batch}x3x{H}x{W}", f"{B}x3x{H}x{W}")}, extra)
         o = min(args.opt_rows, R)
-        feat = lambda n: {"fpn0": f"{n}x256x{4 * g}x{4 * g}", "fpn1": f"{n}x256x{2 * g}x{2 * g}", "fpn2": f"{n}x256x{g}x{g}",
+        feat = lambda n: {"fpn0": f"{n}x256x{4 * gh}x{4 * gw}", "fpn1": f"{n}x256x{2 * gh}x{2 * gw}", "fpn2": f"{n}x256x{gh}x{gw}",
                           "text_features": f"{n}x32x256", "text_mask": f"{n}x32"}
         run_trtexec(head_onnx, head_onnx.replace(".onnx", ".engine"),
                     {k: (feat(1)[k], feat(o)[k], feat(R)[k]) for k in feat(1)}, extra)
