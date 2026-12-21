@@ -50,7 +50,7 @@ export.py configs/baked.txt   (once per class set)
   -> weight/sam3_{imgsz}_baked_{classes}/sam3.engine        pixel_values -> detections + masks
 ```
 
-**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 12.
+**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 10.
 
 ```
 export.py configs/text.txt   (once)
@@ -59,7 +59,9 @@ export.py configs/text.txt   (once)
   -> head.engine           fpn0-2 + text_features + text_mask (rows) -> detections + masks
 ```
 
-**Prompt-free** (research, `research/prompt_free/`): a class entry `label@file.pt` bakes a trained text embedding in place of a word, e.g. `--set classes=object@output/prompt_free_learned/all_t8.pt` gives a one-slot `baked` engine that finds objects of any class at the speed of a one-class engine.
+**Prompt-free.** An empty `classes` exports a one-slot `baked` engine with a learned 8-token embedding (`prompts/object.pt`, label `object`) that finds objects of any class at the speed of a one-class engine; it does not name the class. A class entry `label@file.pt` bakes any other learned embedding in place of a word.
+
+**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build`; details in `research/NOTES.md` section 11.
 
 ### Input size
 
@@ -83,6 +85,8 @@ SAM3-Edge/
 ├── config.py        # reads the export configs, names the engine folder, fills in the manifest
 ├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
+├── prompts/         # object.pt, the learned prompt-free embedding
+├── plugin/          # OvdExternalText TensorRT plugin (external text, prototype)
 ├── prune.py         # find the ViT sub-blocks a config can do without, write <config>_pruned.txt, build it
 ├── tools/           # compare.py (engines on COCO val2017, per object), vis.py, bench.py, bench_head.py, check_split.py, manifest.py
 ├── test/            # bus.jpg and the data symlink (COCO val2017 for tools/ and research/)
@@ -96,8 +100,9 @@ SAM3-Edge/
 - Modes renamed to the contract's class modes: `set-classes` -> `baked`, `open-text` -> `text`. Every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`); `config_infer.txt` and `labels.txt` are gone. `text` is split into `vit.engine`, `head.engine` and `text_encoder.engine`.
 - The DeepStream pipelines moved to [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - Export settings live in `configs/<mode>.txt`; `prune.py` replaces the fixed `--prune` list.
-- `fix = true` (default) adds the stretched ViT window and per-patch RoPE to the box fixes. The mask head runs the prompt cross-attention of stock SAM3. Re-export to get them.
-- Default imgsz 672; recommended sizes 336 / 672 / 1008.
+- `fix = true` (default) adds the stretched ViT window to the box fixes. The mask head runs the prompt cross-attention of stock SAM3. Re-export to get them.
+- Default imgsz 672; recommended sizes 336 / 672 / 1008. The global ViT layers keep stock SAM3's RoPE step (`fix = true` is now the identity at 1008).
+- Empty `classes` = prompt-free engine. External-text prototype (`classes = external:K`, `plugin/`).
 - Dual-licensed Apache-2.0 OR MIT.
 
 **2026-11**
