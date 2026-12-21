@@ -1,6 +1,6 @@
 # Notes
 
-What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`, and the parked `prompt_free/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 8; their scripts were removed and come back with `git show 216c018:<path>`. On 2026-12-20 the raw per-run result files (JSON, logs, per-image rows) were consolidated into CSV files in their folder (`box_fix/runs.csv` + `pairs.csv`, `window/patch_size.csv` + `patch_size_rows.npz`, `window/engines.csv`, `window/bench.csv`, `prune/engines.csv`, `prune/bench.csv`; the originals: `git show 4ee50ab:<path>`).
+What was tried, what was measured and why things are the way they are: the one research record of this repo. Each section opens with its verdict. Usage is in the [README](../README.md); the experiments that back a shipped decision live next to this file (`box_fix/`, `window/`, `prune/`, `mask_fix/`, `profile/`, and the parked `prompt_free/`), the tools that are reused in `tools/`. Directions that were dropped are summarised in section 8; their scripts were removed and come back with `git show 216c018:<path>`. On 2026-12-20 the raw per-run result files (JSON, logs, per-image rows) were consolidated into CSV files in their folder (`window/patch_size.csv` + `patch_size_rows.npz`, `window/engines.csv`, `window/bench.csv`, `prune/engines.csv`, `prune/bench.csv`; the originals: `git show 4ee50ab:<path>`).
 
 Engine and mode names before 2026-12-20: `set-classes` = `baked`, `open-text` = `text` (also in the result CSVs). Dev machine for the numbers below unless noted: RTX 3050 Ti 4 GB, WSL2 Ubuntu 26.04, TensorRT 11.4, Python 3.14.
 
@@ -225,81 +225,100 @@ Chosen: `nohand_t8` alone (or with `minarea 0.001` as a parser option if the use
 
 ## 5. Boxes at imgsz != 1008: the grid and the size patch
 
-**Verdict: shipped** (part of `fix = true`): the 71/72 decoder grid and the box size in cells / 72, both the identity at 1008, grounded in the trained geometry. `person` @420 AP@0.5 0.487 -> 0.653. Evidence below (formerly `BOX_SHRINK.md`); scripts in `box_fix/`.
+**Verdict: shipped** (part of `fix = true`): the 71/72 decoder grid and the box size in cells / 72, both the identity at 1008, grounded in the trained geometry. Against the stock 1008 model's own boxes at 420: width bias -14.1% -> -4.3% (median -11.3% -> -1.6%), mean IoU to the 1008 box 0.764 -> 0.810, 1008 objects lost 63% -> 51%, invented boxes 494 -> 251. For objects wider than about 4 cells of the grid the bias is gone at every size from 336 to 1260; what is left is a bias on small objects that lives in the DETR stage ("Residual after the fix" below). Scripts in `box_fix/`.
 
-
-The checkpoint was trained at imgsz 1008 only: a 72 x 72 grid of feature cells (14 px each). Run at another grid H, the decoder is outside the one geometry it knows and the boxes come out shifted toward the top-left and too small, smoothly in H (width -10% at 420, -13% at 336, +1.5% at 1260). `fix.py` (in `export.py` before 2026-12-19) puts the decoder back into the trained geometry with two patches, applied at **module import time**, baked into every exported engine, both the identity at H = 72:
+The checkpoint was trained at imgsz 1008 only: a 72 x 72 grid of feature cells (14 px each). Run at another grid H, the decoder is outside the one geometry it knows and the boxes come out shifted toward the top-left and too small, smoothly in H (width bias against the 1008 model -14% at 336-504, -11% at 700, +8% at 1260). `fix.py` (in `export.py` before 2026-12-19) puts the decoder back into the trained geometry with two patches, applied at **module import time**, baked into every exported engine, both the identity at H = 72:
 
 1. **Grid (centre).** `Sam3DetrDecoder._get_coords` returns `arange(0,H)/(H-1) * 71/72`: the cell coordinates end at the trained 71/72 for any H. This fixes the box *centre*.
 2. **Size.** The decoder learned that a box of normalized width w covers w x 72 cells. At grid H it covers w x H cells, so the size the query is told (the w, h part of the sine embedding of its reference box, `Sam3SinePositionEmbedding.encode_boxes`) is given in cells / 72: `w x H/72`, `h x H/72`. The centre is left alone. The factor is the ratio of the two grids, nothing is tuned. Switch: `fix.BOX_SIZE_FIX` (research scripts turn it off to test their own variants).
 
-Why the size patch is geometry and not a fitted constant (steps 12-13 below):
+Why the size patch is geometry and not a fitted constant:
 - only w and h matter: scaling them alone does everything the full box scale did, scaling the centre alone does nothing;
-- inside the training distribution, at 1008, mis-stating the size by 72/H on purpose reproduces the error of grid H: growth for H > 72 (+1.6% width predicted, +1.7% measured at 1260), 93% of the width shrink at 840, 72% at 700, 69% at 420, 55% at 336. Most of the shrink is the trained decoder's own response to a mis-stated size; a smaller second effect remains at small grids.
+- inside the training distribution, at 1008, mis-stating the size by 72/H on purpose (`fix.SIZE_GRID`, `residual.py s<H>`) reproduces the shrink of grid H with nothing fitted: at 1008 told the size as the stock decoder sees it at 420, the width bias by 1008 box width (0-32 / 32-64 / 64-128 / 128-256 / 256+ px) is -35.8 / -25.4 / -15.9 / -9.2 / -2.8%, against -22.6 / -27.6 / -21.5 / -11.6 / -6.4% for the stock decoder at 420 (same ViT fixes); 336 (s24) and 700 (s50) follow the same pattern. Most of the shrink is the trained decoder's own response to a mis-stated size.
 
-Measured with real engines, `person` @420 (the same ONNX export with and without patch 2):
+### Evidence
 
-| | without the size patch | with it |
-|---|---|---|
-| COCO val2017, 300 images, 685 people: recall at score >= 0.5 | 0.514 | **0.628** |
-| precision | 0.608 | **0.741** |
-| AP@0.5 | 0.487 | **0.653** |
-| coco128, boxes > 2% of the image: width / height error | -10.8% / -2.8% | **-2.3% / -0.4%** |
-| mean IoU with the label | 0.829 | **0.869** |
-| latency | 84 ms | 84 ms |
+Method (since 2026-12-21, the user's call): the reference is the stock 1008 model's own output, not COCO labels; SAM3 is a general model and the goal of a fix is the 1008 behaviour. COCO val2017, the first 300 images (by id) with a non-crowd label of person, car, dog or cup; the prompts are those classes present; eager FP16, NMS 0.6. The stock 1008 run (`fix = false`) gives 1784 detections with score >= 0.5. Each is paired with the best-IoU detection of the same class and image from the variant (score >= 0.5, IoU >= 0.5); unpaired 1008 detections are lost, unpaired variant detections are invented. Per pair: deltas of the edges, centre, width and height in % of the 1008 box and in 1008-frame pixels; bias = mean and median, scatter = std and p90 of |delta|; bins by the 1008 box width in 1008 pixels. Scripts: `box_fix/residual.py` (GPU, writes the detections of each run to `output/box_residual/dets/`) and `box_fix/residual_vs1008.py` (CPU, the comparison; all runs in `box_fix/residual_vs1008.csv`). The only COCO-label row is the 1008 model itself (`box_fix/residual_gt.csv`): recall 0.854 at score >= 0.5, AP@0.5 0.905 (mean of the 4 classes), width / height error of the labelled pairs -1.7 / +0.5%, mean IoU 0.868. `box_fix/compare_bus.py` draws bus.jpg against the 1008 model (`box_fix/sam3_bus_before_after_ref_*.jpg`).
 
-Small boxes gain the most: people 14-56 px wide were 23-28% too narrow and are now 6-8% narrow, and twice as many of the 14-28 px ones reach IoU 0.5. The price: scores are slightly lower (median -0.01, mean -0.04 on boxes both engines find). Engines exported before 2026-11-12 do not have patch 2;
+Width bias in % (mean / median), mean IoU to the 1008 box, 1008 objects lost, invented boxes; `fix = false` (stock) against `fix = true`. At 336 the ViT fixes are the identity (one 24-window), so the change there is the two box patches alone.
 
-### Evidence (2026-10 to 2026-11)
-
-Method: coco128 (first 64 images, 226 labelled boxes over 2% of the image; images 65-128 held out), oracle prompts (the COCO classes present, at most 4), eager FP16, score >= 0.5, NMS 0.6. Each label is paired with the best-IoU prediction of its class; statistics use pairs with IoU >= 0.5. Error = prediction - label, in % of the box size and in patches. The criterion set by the owner: the width/height error and its trend over H, within about +-15%; IoU is only a reference. Scripts: `box_fix/collect_box_pairs.py` (raw pairs, needs coco128; the runs of 2026-10/11 are `box_fix/runs.csv` + `box_fix/pairs.csv`) and `box_fix/analyze_box_pairs.py` (CPU, reads the CSVs), `box_fix/compare_bus.py` (bus.jpg against the 1008 model, `box_fix/sam3_bus_before_after_ref_*.jpg`). Differences under ~1% are noise at 64 images.
-
-The shrink is real and follows H: at 420 the left/top edges are right and the right/bottom edges short by 0.5-0.7 patch.
-
-| imgsz | 336 | 420 | 504 | 560 | 672 | 700 | 840 | 1008 | 1260 |
-|---|---|---|---|---|---|---|---|---|---|
-| stock width / height % | -13.1 / -7.3 | -10.4 / -5.2 | -8.9 / -4.8 | -7.0 / -3.9 | -5.6 / -2.9 | -5.4 / -2.2 | -2.9 / -1.0 | -1.1 / -0.2 | +0.6 / +1.5 |
-| size patch (`sineq`, w, h, x, y x H/72) | -4.6 / -2.3 | -3.6 / -0.7 | -3.3 / -1.4 | -2.6 / -0.8 | -2.6 / -0.4 | -2.5 / -0.2 | -1.4 / -0.3 | identical | -1.2 / +0.4 |
-
-Slope of the width error: +2.04 %/10 cells stock, +0.51 with the size patch, +0.24 with the size patch and the 71/72 grid (-0.07 on the held-out images).
-
-Where it is not:
-- **The RPB grid** (`_get_coords`): `i/H` (stock, also Meta's training code), `i/(H-1) x 71/72`, `i/(H-1)` (ends at 1.0), distances in cell units. At 420 these give width -10.4 / -9.1 / -8.2 / -11.1%: they shift the whole box and leave its size. Ending at 1.0 hurts at 1008 (IoU 0.916 -> 0.874); 71/72 is the identity there.
-- **Content resolution**: the same 336/420/700 content pasted into a grey 1008 canvas (H = 72) is right (width -2.0 / -1.3 / -1.4%). The error belongs to the cell count, not the pixels.
-- **Window padding**: the error is uniform over the image, and 336 and 672 (no padding) shrink as much as the curve says.
-- **Encoder RoPE / absolute position embedding** resampled to the trained spacing: unchanged.
-- **Bisection**: encoder at H = 72 and decoder at the small H gives the full shrink back (420: -10.9 / -6.5%). It is in the decoder.
-
-Inside the decoder (420, recall at IoU 0.5):
-
-| variant | recall | width | height |
-|---|---|---|---|
-| stock | 0.845 | -10.4% | -5.2% |
-| `sineq`: query box x H/72 before the sine embedding | 0.850 | -3.6% | -0.7% |
-| `sinekey`: key sine in the 72 frame | 0.549 | -17.1% | -11.3% |
-| `frame72`: both and RPB in cells | 0.575 | -1.6% | -1.0% |
-
-Only the query side helps; touching the key sine breaks detection. An exponent sweep `(H/72)^a` is smooth and monotonic at 420, 700 and 1260. The best `a` moves between 0.34 and 1.49 with size and axis, which is why `sineq` was held back on 2026-10-24 and only the grid shipped.
-
-Step 12 split it: scaling only (w, h) (`sineqwh`) gives everything `sineq` gave (420: width -2.1% vs -2.3%; 700: -2.1% vs -2.2%), scaling only the centre does nothing (-9.5%). Step 13 tested it inside the training distribution: at 1008, mis-stating the embedded size by f = 72/H reproduces the error of grid H with nothing fitted:
-
-| mimics | f | at 1008, size mis-stated: width / height | measured at that size | share reproduced |
+| imgsz | stock width | stock IoU / lost / invented | fix width | fix IoU / lost / invented |
 |---|---|---|---|---|
-| 1260 | 0.8 | +1.55 / +0.98 | +1.69 / +1.76 | 92% / 56% |
-| 840 | 1.2 | -1.30 / -0.88 | -1.40 / -0.68 | 93% / 129% |
-| 700 | 1.44 | -2.75 / -1.66 | -3.83 / -1.71 | 72% / 97% |
-| 420 | 2.4 | -5.50 / -2.99 | -7.95 / -3.54 | 69% / 84% |
-| 336 | 3.0 | -6.61 / -3.42 | -12.0 / -7.1 | 55% / 48% |
+| 336 | -14.9 / -11.9 | 0.743 / 72% / 534 | -4.4 / -1.6 | 0.795 / 61% / 301 |
+| 420 | -14.1 / -11.3 | 0.764 / 63% / 494 | -4.3 / -1.6 | 0.810 / 51% / 251 |
+| 504 | -14.1 / -12.5 | 0.770 / 52% / 461 | -4.4 / -1.8 | 0.824 / 42% / 199 |
+| 560 | -13.9 / -12.3 | 0.773 / 43% / 351 | -4.7 / -2.3 | 0.837 / 35% / 146 |
+| 672 | -12.1 / -10.4 | 0.795 / 28% / 196 | -3.4 / -1.3 | 0.868 / 26% / 108 |
+| 700 | -11.2 / -9.3 | 0.805 / 26% / 185 | -3.1 / -1.1 | 0.875 / 26% / 121 |
+| 840 | -6.6 / -5.3 | 0.870 / 16% / 112 | -1.9 / -0.5 | 0.909 / 17% / 100 |
+| 1008 | identity | 1 / 0 / 0 | 0.0 / 0.0 | 0.959 / 8% / 84 |
+| 1260 | +8.2 / +6.2 | 0.868 / 7% / 212 | +0.8 / 0.0 | 0.911 / 9% / 159 |
 
-So the decoder was trained with one relation between a box's normalized size and the number of cells it covers (72 per unit), and `w, h x H/72` restores it: exponent 1 by construction. The wandering best exponent was a weak response (a few % per unit of ln f) measured against labels that are themselves 1% off (1008 reads -1.1%). Shipped 2026-11-12 with the grid. Engine check on coco128 `person` @420: width -10.9% -> -3.9% (held-out -10.4% -> -1.8%), recall 0.915 -> 0.966. On bus.jpg the box size against the 1008 model went from 0.91 / 0.97 (width / height) to 1.01 / 1.02 at 420.
+Height follows width at about half the size (420: -7.7% stock, -2.2% fixed, median +0.1%); the stock centre is shifted toward the top-left by 4-6% of the box at 336-700 (the right and bottom edges come in by 17-32 px of the 1008 frame at 336-420, almost independent of the box size), and the 71/72 grid brings it within 1%. At 1008 `fix = true` is not exactly stock: the global ViT layers get RoPE steps of 1 instead of 1/3 (section 7); the boxes have no bias (width 0.0%, std 4.4%) but 7.6% of the 1008 objects drop under score 0.5 (89% of them are still there below it) and 84 appear: that is the floor any `fix = true` row carries.
 
-Rejected along the way (numbers in the history of `research/BOX_SHRINK.md`, `git show 216c018:research/BOX_SHRINK.md`):
-- RPB distances in cells (worse);
-- global RoPE in cells, absolute position embedding resampled from 72 x 72 (unchanged);
-- the whole decoder in the 72 frame (flat slope, recall collapses);
-- `wbias`, a constant width/height bias on top of the grid: tuned at 420 it reads -0.4% there but +4.7% at 700 and +7.9% at 1008, so it does not transfer.
+Where it is not (bisection at 420 and 700, width bias of the fixed decoder by 1008 box width 32-64 / 64-128 px, the bins where a residual is left):
+- **Content resolution**: the same 420 image pasted into a grey 1008 canvas and run at 1008 (`420p`) has no bias (+1.6 / -0.3%, 700p +0.9 / +0.2%), IoU 0.871, only 29% lost (700p: 14%). The pixels are not the limit.
+- **The ViT grid**: the ViT on that canvas, its features cropped to the 30 x 30 content cells and the DETR encoder and decoder run at 30 (`420p crop`) gives back the native 420 numbers (-10.5 / -5.4% against -10.0 / -4.7%, lost 49% against 51%; 700: -3.9 / -1.8% against -3.5 / -2.0%). The rest of the error is in the DETR stage.
+- **Aspect stretch**: the image is stretched to a square at 1008 too, so against the 1008 model it cancels: the bias is the same on landscape and portrait images (420 width -4.6 / -2.9%, 700 -3.2 / -3.0%).
+- **The RPB grid alone** (`nosize`, the 71/72 grid without the size patch): fixes the centre (420: -5.2% -> +1.5%) and leaves the size (-14.5% -> -13.7%).
 
-Still open: the 15-45% of the shrink below H = 50 that the mis-scaling test does not reproduce, and which decoder layer reads the size.
+Inside the decoder (420, against the 1008 model):
+
+| variant | lost | invented | IoU | width bias mean / median | width by 1008 box width 0-32 / 32-64 / 64-128 / 128-256 / 256+ |
+|---|---|---|---|---|---|
+| stock decoder (ViT fixes kept) | 62% | 480 | 0.759 | -14.5 / -12.0 | -22.6 / -27.6 / -21.5 / -11.6 / -6.4 |
+| shipped (`fix = true`) | 51% | 251 | 0.810 | -4.3 / -1.6 | -20.2 / -10.0 / -4.7 / +0.4 / +0.5 |
+| key sine in the 72 frame (`k72e`, decoder and DETR encoder), shipped otherwise | 70% | 103 | 0.806 | -7.3 / -4.9 | -20.9 / -14.0 / -8.8 / -3.7 / -2.2 |
+| the same without the box patches | 80% | 342 | 0.708 | -19.0 / -17.8 | |
+| query centre and key sine both in the 72 frame (`qxy+k72`, decoder only) | 52% | 239 | 0.809 | -4.9 / -1.9 | -22.2 / -11.3 / -5.2 / +0.7 / +0.7 |
+| RPB deltas in cells / 72 (`rpbc`, `fix.RPB_CELLS`) | 55% | 123 | 0.786 | +10.2 / +10.7 | +21.5 / +14.1 / +12.9 / +10.7 / +2.3 |
+| the whole decoder in the 72 frame (`rpbc+gstock+qxy+k72e`) | 70% | 57 | 0.829 | -0.7 / +1.1 | -11.6 / -3.5 / +1.6 / +2.8 / -1.0 |
+
+Only the query side helps: a consistent frame for the query centre and the keys changes nothing (`qxy+k72`), moving the DETR encoder's positions into the 72 frame loses objects, and the RPB in cells overshoots at every size (336 +12.0%, 700 +3.9%).
+
+Rejected along the way: RPB distances in cells (`rpbc` above); global RoPE in cells and the absolute position embedding resampled from 72 x 72 (no change); the whole decoder in the 72 frame (lost 70%); `wbias`, a constant width/height bias on the box head tuned at one size, which does not transfer to other sizes.
+
+### Residual after the fix (2026-12-21)
+
+**Verdict: the shipped pair leaves no size bias on objects wider than about 4 cells of the grid, at any size; the earlier "30% the mis-scaling does not reproduce" was measured against labels on large boxes and does not exist against the 1008 model. What is left is a bias on small objects (and the extra lost objects) that lives in the DETR encoder + decoder running over a short token field, not in a mis-scaled constant: running the same DETR stage over the trained 72 x 72 field with the small grid's ViT features in one corner (`pad72`) removes it at 336, 420 and 700, at 1.5-3x the eager head time. Not shipped, not wired into `export.py`; the user decides.**
+
+Bias and scatter of `fix = true` against the 1008 model, by 1008 box width (px of the 1008 frame; a 1008 cell is 14 px, a 420 cell 33.6 px): width bias mean, width std / p90 |delta| in %, IoU, lost.
+
+| imgsz | 0-32 | 32-64 | 64-128 | 128-256 | 256+ |
+|---|---|---|---|---|---|
+| 336 | -24.2, 20 / 41, 0.60, 96% | -15.4, 17 / 40, 0.65, 80% | -7.0, 12 / 22, 0.74, 46% | -0.5, 13 / 19, 0.83, 13% | +0.9, 9 / 13, 0.89, 5% |
+| 420 | -20.2, 18 / 37, 0.63, 91% | -10.0, 16 / 32, 0.69, 59% | -4.7, 11 / 19, 0.79, 30% | +0.4, 10 / 14, 0.87, 9% | +0.5, 7 / 9, 0.92, 5% |
+| 700 | -7.0, 11 / 21, 0.76, 49% | -3.5, 8 / 13, 0.85, 30% | -2.0, 6 / 8, 0.91, 8% | -1.2, 8 / 6, 0.93, 5% | -0.4, 5 / 3, 0.96, 4% |
+
+The bias is the residual a fix can remove; the scatter (std 5-10% on large boxes, 10-18% on small ones) is what a smaller grid costs anyway: even the pasted 420 image at 1008 keeps a width std of 6-13% and p90 of 3-19% by bin. In px the small-object bias is 0.07-0.15 cell of the small grid per box (420: about 2 px of the 420 image; 700: 1 px of the 700 image), mostly the left edge moving in.
+
+Bisection of the small-object bias (420, width bias at 32-64 / 64-128 px, lost):
+
+| run | what changes | 32-64 | 64-128 | lost |
+|---|---|---|---|---|
+| shipped | | -10.0 | -4.7 | 51% |
+| decoder layers 2 / 4 instead of 5 (`l2`, `l4`) | where it appears | -16.2 / -10.3 | -5.8 / -4.0 | 55% / 54% |
+| `420p` | 420 pixels, everything at 72 | +1.6 | -0.3 | 29% |
+| `420p crop` | ViT at 72, DETR stage at 30 | -10.5 | -5.4 | 49% |
+| `420p cropd` | ViT and DETR encoder at 72, decoder at 30 | -13.0 | -7.2 | 66% |
+| `e72d30` | 420 features upsampled to 72 for the DETR encoder, decoder at 30 | -14.1 | -3.8 | 61% |
+| `e72d72` | 420 features upsampled to 72, everything at 72 | -25.6 | -17.8 | 66% |
+| `c72` | the 30 x 30 cells alone placed in the 72-cell frame (positions, RPB grid, box units) | +5.0 | +5.5 | 54% |
+| **`pad72`** | the 30 x 30 features in the top-left of a 72 x 72 map of the ViT features of a grey 1008 image, DETR stage at 72 | **+0.7** | **-0.3** | **37%** |
+| `pad72z` | the same, zeros instead of grey features | -2.1 | -2.5 | 40% |
+
+Reading: the refinement layers shrink the bias but stop at layer 4; the ViT and the pixels are not the cause (`crop`, `420p`); upsampling the features to 72 is wrong (the features carry the object extent in cells of their own grid, `e72d72`); the 72-cell frame without the other tokens overshoots and loses objects (`c72`, and `rpbc+gstock+qxy+k72e` above). Only the full trained token field works, so the remaining bias is a property of attention over 900 tokens instead of 5184 (the share of attention and context the padding tokens take at training), not of a coordinate or a scale: no grid-derived exponent or constant can remove it, which is why every scaling variant either undershoots small boxes or overshoots large ones.
+
+`pad72` across sizes (against the 1008 model; `fix = true` in brackets):
+
+| imgsz | width bias mean / median | by 1008 box width 0-32 / 32-64 / 64-128 / 128-256 / 256+ | IoU | lost | invented | score change |
+|---|---|---|---|---|---|---|
+| 336 | -0.3 / +0.1 (-4.4 / -1.6) | +3.1 / -0.3 / -0.9 / -1.7 / 0.0 | 0.863 (0.795) | 43% (61%) | 69 (301) | -0.11 (-0.13) |
+| 420 | +0.2 / +0.3 (-4.3 / -1.6) | +2.2 / +0.7 / -0.3 / -0.4 / -0.5 | 0.886 (0.810) | 37% (51%) | 67 (251) | -0.09 (-0.08) |
+| 700 | +0.7 / +0.4 (-3.1 / -1.1) | +2.9 / +0.9 / -0.1 / -0.9 / -0.4 | 0.914 (0.875) | 20% (26%) | 87 (121) | -0.05 (-0.04) |
+
+Height bias is +0.1 to +0.2% everywhere, the centre within 1.3%. It is grounded (the trained 72 x 72 geometry, box patches the identity, nothing tuned; the grey map is the model's own ViT output for an empty 1008 frame) and brings 420 close to the pasted-into-1008 run (IoU 0.886 against 0.871, lost 37% against 29%) while keeping the 420 ViT. The price is the head: eager FP16 (`box_fix/pad72_time.py`, `_Head.rows` with masks) 1 row 61 -> 92 ms at 420, 4 rows 74 -> 226 ms; at 700 4 rows 121 -> 226 ms (the ViT is 94 ms at 420, 238 ms at 700); a TensorRT engine is needed for real numbers. To ship it the head would also need fpn0 / fpn1 padded to 288 / 144 (masks), the grey maps as constants (fpn2 2.6 MB in fp16), boxes x 72/H clamped to the content and the masks cropped to it. The research version is `residual.py` (`pad72`).
+
 
 ## 6. Sub-block pruning: `prune.py` (formerly `--prune`)
 
