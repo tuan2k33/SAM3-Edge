@@ -9,6 +9,8 @@ apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the 
     VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
     GLOBAL_ROPE   RoPE step of the global layers: interp (stock: the grid squeezed into the trained 0..24 span, the default), one (one position per patch); research: third, quarter, off (all 0)
     WIN_ROPE_SCALE research only, default None: the windowed layers get positions 0..w-1 times this (research/rope)
+    ROPE_ASPECT   non-square grids: iso (the global layers' interp step 24/min(Hp, Wp) on both axes, patches stay square, the default) or axis
+                  (24/Hp down, 24/Wp across: both axes squeezed into the trained 0..24 span); the same at Hp = Wp
     WIN_ROPE_LAYERS research only, default None: the layer indexes WIN_ROPE_SCALE applies to (None: all windowed layers)
 """
 import math
@@ -28,6 +30,7 @@ VIT_WINDOW = "auto"
 GLOBAL_ROPE = "interp"
 WIN_ROPE_SCALE = None
 WIN_ROPE_LAYERS = None
+ROPE_ASPECT = "iso"
 _TRAIN_WINDOW = 24
 
 
@@ -102,7 +105,7 @@ def set_fix(on):
 def apply_vit(backbone, Hp, Wp, device):
     """Window size and RoPE positions of every ViT layer for a grid of Hp x Wp patches, by VIT_WINDOW and GLOBAL_ROPE. With VIT_WINDOW = 24 the
     windowed layers are left as they are."""
-    win = resolve_window(VIT_WINDOW, Hp)
+    win = resolve_window(VIT_WINDOW, min(Hp, Wp))
     glob = set(getattr(backbone.config, "global_attn_indexes", ()))
     for i, layer in enumerate(backbone.layers):
         if VIT_WINDOW == str(_TRAIN_WINDOW) or i in glob or not hasattr(layer, "position_ids"):
@@ -114,10 +117,12 @@ def apply_vit(backbone, Hp, Wp, device):
         if getattr(layer, "window_size", 0) != 0:
             continue
         cfg = getattr(layer, "config", backbone.config)
-        scale = {"interp": cfg.window_size / Hp, "third": 1 / 3, "one": 1, "quarter": 1 / 4, "off": 0}[GLOBAL_ROPE]
+        scale = {"interp": cfg.window_size / min(Hp, Wp), "third": 1 / 3, "one": 1, "quarter": 1 / 4, "off": 0}[GLOBAL_ROPE]
         if hasattr(layer, "position_ids"):
             hh, ww = torch.meshgrid(torch.arange(Hp), torch.arange(Wp), indexing="ij")
             pos = torch.stack([ww.flatten(), hh.flatten()], dim=-1) * scale
+            if GLOBAL_ROPE == "interp" and ROPE_ASPECT == "axis" and Hp != Wp:
+                pos = torch.stack([ww.flatten() * (cfg.window_size / Wp), hh.flatten() * (cfg.window_size / Hp)], dim=-1)
             layer.position_ids = pos.to(device)
         else:
             layer.rotary_emb = Sam3ViTRotaryEmbedding(
