@@ -309,6 +309,18 @@ class Sam3Wrapper(nn.Module):
         return self.core(pixel_values, self.text_feat_all.unsqueeze(0).expand(B, -1, -1, -1), self.text_mask_all.unsqueeze(0).expand(B, -1, -1))
 
 
+class TemplateSam3Wrapper(nn.Module):
+    """baked template: Sam3Wrapper with the class features as graph inputs, exported once per template_key and turned into constants by bake_text."""
+
+    def __init__(self, sam3, n, imgsz):
+        super().__init__()
+        self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=n)
+
+    def forward(self, pixel_values, text_features, text_mask):
+        B = pixel_values.shape[0]
+        return self.core(pixel_values, text_features.unsqueeze(0).expand(B, -1, -1, -1), text_mask.unsqueeze(0).expand(B, -1, -1))
+
+
 class _ExternalText(torch.autograd.Function):
     """ONNX node OvdExternalText (plugin/external_text.cpp): text_features [K,32,256] fp16 + text_mask [K,32] bool copied on every run from the buffer the
     host fills with ovd_set_text; dynamic adds a size tensor and gives k rows (k set at runtime, at most K). Eager: zeros."""
@@ -425,7 +437,7 @@ def onnx_to_fp16(fp32_path, fp16_path):
 
 def run_trtexec(onnx_path, engine_path, shapes, extra_args=()):
     """shapes: {input_name: (min, opt, max)}, each an 'AxBxC' string. Strongly typed: the precision is the ONNX dtype (see onnx_to_fp16)."""
-    cmd = ["trtexec", f"--onnx={onnx_path}", f"--saveEngine={engine_path}", "--stronglyTyped"]
+    cmd = ["trtexec", f"--onnx={onnx_path}", f"--saveEngine={engine_path}", "--stronglyTyped", "--skipInference"]
     for flag, idx in (("--minShapes", 0), ("--optShapes", 1), ("--maxShapes", 2)):
         if shapes:
             cmd.append(f"{flag}=" + ",".join(f"{n}:{v[idx]}" for n, v in shapes.items()))
@@ -469,6 +481,31 @@ def load(args):
 
 
 PROMPT_FREE = "object@prompts/object.pt"
+BAKED_CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "sam3-edge", "baked")
+
+
+def template_key(args, n):
+    import hashlib, json, transformers
+    h = hashlib.sha256()
+    for f in ("export.py", "fix.py"):
+        with open(os.path.join(ROOT, f), "rb") as fh:
+            h.update(fh.read())
+    h.update(json.dumps([args.checkpoint, args.imgsz, n, args.opset, args.cfg["fix"], args.cfg["prune"], fix.VIT_WINDOW, fix.GLOBAL_ROPE,
+                         transformers.__version__, torch.__version__], default=str).encode())
+    return h.hexdigest()[:16]
+
+
+def bake_text(template, out, text_features, text_mask):
+    import shutil
+    import onnx
+    from onnx import numpy_helper
+    t0 = time.perf_counter()
+    tail = onnx.ModelProto(graph=onnx.GraphProto(initializer=[numpy_helper.from_array(text_features.astype("float16"), "text_features"),
+                                                               numpy_helper.from_array(text_mask.astype(bool), "text_mask")]))
+    shutil.copyfile(template, out)
+    with open(out, "ab") as f:
+        f.write(tail.SerializeToString())
+    print(f"[Bake] {out} from {template}  ({time.perf_counter() - t0:.0f}s)")
 
 
 def export_baked(args):
@@ -481,20 +518,40 @@ def export_baked(args):
     ext = config.external(args.classes)
     if ext:
         wrapper = ExternalSam3Wrapper(model, args.imgsz, *ext).to(args.device).eval()
+        dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
+        with torch.no_grad():
+            detections, masks = wrapper(dummy)
+        print(f"[Check] detections {tuple(detections.shape)} expect [1,{ext[0] * Q},6]; masks {tuple(masks.shape)}")
+        export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
+                    {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
+        del wrapper, model, detections, masks
+        free_memory()
+        onnx_to_fp16(onnx_path, onnx_path)
     else:
         text_embeds, attn_masks = encode_concepts(model, processor, args.classes)
-        wrapper = Sam3Wrapper(model, text_embeds, attn_masks, args.imgsz).to(args.device).eval()
-    dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
-    with torch.no_grad():
-        detections, masks = wrapper(dummy)
-    nc = ext[0] if ext else len(args.classes)
-    print(f"[Check] detections {tuple(detections.shape)} expect [1,{nc * Q},6]; masks {tuple(masks.shape)}; "
-          f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
-    export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
-                {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
-    del wrapper, model, detections, masks
-    free_memory()
-    onnx_to_fp16(onnx_path, onnx_path)
+        n = len(args.classes)
+        tdir = os.path.join(BAKED_CACHE, template_key(args, n))
+        template = os.path.join(tdir, "sam3.onnx")
+        if os.path.exists(template):
+            print(f"[Template] reuse {template}")
+            del model
+        else:
+            os.makedirs(tdir, exist_ok=True)
+            wrapper = TemplateSam3Wrapper(model, n, args.imgsz).to(args.device).eval()
+            dummy = (torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device), text_embeds, attn_masks > 0)
+            with torch.no_grad():
+                detections, masks = wrapper(*dummy)
+            print(f"[Check] detections {tuple(detections.shape)} expect [1,{n * Q},6]; masks {tuple(masks.shape)}; "
+                  f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
+            tmp = os.path.join(tdir, "sam3.tmp.onnx")
+            export_onnx(wrapper, dummy, tmp, ["pixel_values", "text_features", "text_mask"], ["detections", "masks"],
+                        {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
+            del wrapper, model, detections, masks
+            free_memory()
+            onnx_to_fp16(tmp, tmp)
+            os.replace(tmp, template)
+        free_memory()
+        bake_text(template, onnx_path, text_embeds.float().cpu().numpy(), (attn_masks > 0).cpu().numpy())
     free_memory()
 
     config.write_manifest(args.cfg, out_dir)
