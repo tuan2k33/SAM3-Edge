@@ -8,7 +8,7 @@
 
 - 2026-12-21: compact text slots (only the used class slots through the DETR part) tried and dropped: faster with 1-2 slots, slower with 5, no CUDA graph (`research/NOTES.md` section 11), replaced by the split engines (section 12).
 
-- 2026-12-21: prompt-free as a learned prompt (`research/NOTES.md` section 4): 8 text tokens trained on cached COCO features, model frozen, exported as a one-slot `baked` engine (`classes = object@output/prompt_free_learned/all_t8.pt`, new `label@path` class entries in `config.py`/`export.py`). COCO val2017 box AR@100 0.751 (80 true names: 0.745), VOC-only training keeps non-VOC at 0.668; engine = eager, 78.6 ms like baked `person`. Scores run lower than with true names: threshold ~0.1-0.2.
+- 2026-12-21: prompt-free as a learned prompt (`research/NOTES.md` section 4): 8 text tokens trained on cached COCO features, model frozen, exported as a one-slot `baked` engine (`classes = object@output/prompt_free_learned/all_t8.pt`, new `label@path` class entries in `config.py`/`export.py`). COCO val2017 box R@0.5 (top 100) 0.751 (80 true names: 0.745), VOC-only training keeps non-VOC at 0.668; engine = eager, 78.6 ms like baked `person`. Scores run lower than with true names: threshold ~0.1-0.2.
 
 ## Decisions for the user
 - Open 2026-12-21: un-park prompt-free as a learned-prompt `baked` engine (it fits `ovd/1` as is)? If yes: where the `.pt` lives (it is ignored by git now, `output/` only), and whether to train it longer or on more images first.
