@@ -7,7 +7,9 @@ apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the 
     GRID_FRAME    research only, default None: the RPB grid is arange(H) / GRID_FRAME (the cells placed in a GRID_FRAME-cell frame)
     SIZE_GRID     research only, default None: the grid the size patch assumes instead of the real one (mis-states the size, research/NOTES.md section 5)
     VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
-    GLOBAL_ROPE   RoPE step of the global layers: one (one position per patch), interp (stock, squeezed into the trained span) or third
+    GLOBAL_ROPE   RoPE step of the global layers: one (one position per patch), interp (stock, squeezed into the trained span); research: third, quarter, off (all 0)
+    WIN_ROPE_SCALE research only, default None: the windowed layers get positions 0..w-1 times this (research/rope)
+    WIN_ROPE_LAYERS research only, default None: the layer indexes WIN_ROPE_SCALE applies to (None: all windowed layers)
 """
 import math
 
@@ -24,6 +26,8 @@ BOX_XY_CELLS = False
 GRID_FRAME = None
 VIT_WINDOW = "auto"
 GLOBAL_ROPE = "one"
+WIN_ROPE_SCALE = None
+WIN_ROPE_LAYERS = None
 _TRAIN_WINDOW = 24
 
 
@@ -110,7 +114,7 @@ def apply_vit(backbone, Hp, Wp, device):
         if getattr(layer, "window_size", 0) != 0:
             continue
         cfg = getattr(layer, "config", backbone.config)
-        scale = {"interp": cfg.window_size / Hp, "third": 1 / 3, "one": 1}[GLOBAL_ROPE]
+        scale = {"interp": cfg.window_size / Hp, "third": 1 / 3, "one": 1, "quarter": 1 / 4, "off": 0}[GLOBAL_ROPE]
         if hasattr(layer, "position_ids"):
             hh, ww = torch.meshgrid(torch.arange(Hp), torch.arange(Wp), indexing="ij")
             pos = torch.stack([ww.flatten(), hh.flatten()], dim=-1) * scale
@@ -119,3 +123,9 @@ def apply_vit(backbone, Hp, Wp, device):
             layer.rotary_emb = Sam3ViTRotaryEmbedding(
                 cfg, end_x=Hp, end_y=Wp, scale=scale
             ).to(device)
+
+    if WIN_ROPE_SCALE is not None:
+        for i, layer in enumerate(backbone.layers):
+            if getattr(layer, "window_size", 0) and hasattr(layer, "position_ids"):
+                scale = WIN_ROPE_SCALE if WIN_ROPE_LAYERS is None or i in WIN_ROPE_LAYERS else 1
+                layer.position_ids = (_grid_positions(layer.window_size, 1) * scale).float().to(device)

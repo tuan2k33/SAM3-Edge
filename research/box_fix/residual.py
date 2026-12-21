@@ -48,6 +48,7 @@ ap.add_argument("runs", nargs="+")
 ap.add_argument("--n", type=int, default=300)
 ap.add_argument("--coco", default=os.path.join(ROOT, "test", "data", "coco"))
 ap.add_argument("--tag", default="")
+ap.add_argument("--vit", nargs="*", default=None, help="ViT RoPE variants, each g<GLOBAL_ROPE>, w<WIN_ROPE_SCALE>, l<i.j...> (WIN_ROPE_LAYERS) joined by commas; one pass over the runs per variant, its name added to the tag")
 ap.add_argument("--dets", default=os.path.join(ROOT, "output", "box_residual", "dets"))
 args = ap.parse_args()
 
@@ -257,10 +258,12 @@ def detections(preds):
 
 def stock_vision(S):
     fix.set_fix(False)
+    vit_override()
     try:
         return E._VisionEncoderFull(model, "cuda", S).cuda().eval().half()
     finally:
         fix.set_fix(True)
+        vit_override()
 
 
 os.makedirs(os.path.join(args.dets, ""), exist_ok=True)
@@ -270,47 +273,70 @@ if any("pad72" in r for r in args.runs):
     with torch.no_grad():
         GREY = w(torch.zeros(1, 3, 1008, 1008, device="cuda", dtype=torch.float16))[0]
     del w; torch.cuda.empty_cache()
-groups = collections.OrderedDict()
-for r in args.runs:
-    s, v = r.split(":", 1)
-    groups.setdefault(s, []).append(v)
-stock_ok = True
-for s, variants in groups.items():
-    lb, paste, stock = s.endswith("lb"), s.endswith("p"), s.endswith("s")
-    S = int(s[:-2] if lb else s[:-1] if paste or stock else s)
-    canvas = 1008 if paste else None
-    if stock and not stock_ok:
-        raise SystemExit(f"{s}: stock grids must come before the fixed ones (VIT_WINDOW 24 keeps a stale window)")
-    stock_ok = stock_ok and stock
-    w = stock_vision(S) if stock else E._VisionEncoderFull(model, "cuda", canvas or S).cuda().eval().half()
-    feats, scales = [], []
-    with torch.no_grad():
-        for it in items:
-            x, sc = load_image(it, S, lb, canvas)
-            feats.append(w(x.cuda().half())[0].cpu()); scales.append(sc)
-    del w; torch.cuda.empty_cache()
-    print(f"[{s}] features {tuple(feats[0].shape)}", flush=True)
-    for v in variants:
-        o = parse(v)
-        if stock:
-            o["box"] = "nobox"
-        preds = []
-        for it, f, sc in zip(items, feats, scales):
-            b, sco = head(f.cuda(), it["ks"], o, S // 14)
-            if paste and not (o["crop"] or o["cropd"]):
-                b = b * (canvas / S)
-            preds.append((b, sco, sc))
-        name = f"{s}_{v}{args.tag}_n{len(items)}"
-        np.savez_compressed(os.path.join(args.dets, name + ".npz"), dets=detections(preds), size=S, image_ids=np.array([it["id"] for it in items]))
-        print(f"{name}: saved", flush=True)
-        if s == "1008s":
-            pairs, summ = evaluate(name, S, lb, preds)
-            P = np.array([q[4:13] for q in pairs], np.float64); P = P[P[:, 8] >= 0.5]
-            ew = (P[:, 6] - P[:, 4]) / (P[:, 2] - P[:, 0]) - 1; eh = (P[:, 7] - P[:, 5]) / (P[:, 3] - P[:, 1]) - 1
-            row = dict(run=name, n_img=len(items), labels=summ["labels"], recall=round(summ["recall"], 4), ap50=round(summ["ap50"], 4),
-                       w_pct=round(100 * ew.mean(), 3), h_pct=round(100 * eh.mean(), 3), miou=round(P[:, 8].mean(), 4))
-            print("GT baseline", row, flush=True)
-            path = os.path.join(HERE, "residual_gt.csv"); new = not os.path.exists(path)
-            with open(path, "a", newline="") as fh:
-                cw = csv.DictWriter(fh, list(row)); new and cw.writeheader(); cw.writerow(row)
-    del feats
+VIT = {}
+
+
+def vit_override():
+    if "g" in VIT:
+        fix.GLOBAL_ROPE = VIT["g"]
+    if "w" in VIT:
+        fix.WIN_ROPE_SCALE = VIT["w"]
+    fix.WIN_ROPE_LAYERS = VIT.get("l")
+
+
+def run_all(tag):
+    groups = collections.OrderedDict()
+    for r in args.runs:
+        s, v = r.split(":", 1)
+        groups.setdefault(s, []).append(v)
+    stock_ok = True
+    for s, variants in groups.items():
+        lb, paste, stock = s.endswith("lb"), s.endswith("p"), s.endswith("s")
+        S = int(s[:-2] if lb else s[:-1] if paste or stock else s)
+        canvas = 1008 if paste else None
+        if stock and not stock_ok:
+            raise SystemExit(f"{s}: stock grids must come before the fixed ones (VIT_WINDOW 24 keeps a stale window)")
+        stock_ok = stock_ok and stock
+        w = stock_vision(S) if stock else E._VisionEncoderFull(model, "cuda", canvas or S).cuda().eval().half()
+        feats, scales = [], []
+        with torch.no_grad():
+            for it in items:
+                x, sc = load_image(it, S, lb, canvas)
+                feats.append(w(x.cuda().half())[0].cpu()); scales.append(sc)
+        del w; torch.cuda.empty_cache()
+        print(f"[{s}] features {tuple(feats[0].shape)}", flush=True)
+        for v in variants:
+            o = parse(v)
+            if stock:
+                o["box"] = "nobox"
+            preds = []
+            for it, f, sc in zip(items, feats, scales):
+                b, sco = head(f.cuda(), it["ks"], o, S // 14)
+                if paste and not (o["crop"] or o["cropd"]):
+                    b = b * (canvas / S)
+                preds.append((b, sco, sc))
+            name = f"{s}_{v}{tag}_n{len(items)}"
+            np.savez_compressed(os.path.join(args.dets, name + ".npz"), dets=detections(preds), size=S, image_ids=np.array([it["id"] for it in items]))
+            print(f"{name}: saved", flush=True)
+            if s == "1008s" and not VIT:
+                pairs, summ = evaluate(name, S, lb, preds)
+                P = np.array([q[4:13] for q in pairs], np.float64); P = P[P[:, 8] >= 0.5]
+                ew = (P[:, 6] - P[:, 4]) / (P[:, 2] - P[:, 0]) - 1; eh = (P[:, 7] - P[:, 5]) / (P[:, 3] - P[:, 1]) - 1
+                row = dict(run=name, n_img=len(items), labels=summ["labels"], recall=round(summ["recall"], 4), ap50=round(summ["ap50"], 4),
+                           w_pct=round(100 * ew.mean(), 3), h_pct=round(100 * eh.mean(), 3), miou=round(P[:, 8].mean(), 4))
+                print("GT baseline", row, flush=True)
+                path = os.path.join(HERE, "residual_gt.csv"); new = not os.path.exists(path)
+                with open(path, "a", newline="") as fh:
+                    cw = csv.DictWriter(fh, list(row)); new and cw.writeheader(); cw.writerow(row)
+        del feats
+
+
+for spec in (args.vit or [None]):
+    VIT.clear()
+    if spec:
+        for p in spec.split(","):
+            VIT[p[0]] = float(p[1:]) if p[0] == "w" else {int(x) for x in p[1:].split(".")} if p[0] == "l" else p[1:]
+        VIT.setdefault("w", 1.0)
+    fix.WIN_ROPE_SCALE = None
+    vit_override()
+    run_all(args.tag + (f"_{spec.replace(',', '')}" if spec else ""))
