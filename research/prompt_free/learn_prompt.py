@@ -4,7 +4,8 @@ whole model frozen, so that the baked engine finds every object with no word. St
 
   gt     COCO train2017 sample (boxes, category ids, crowd boxes) -> output/prompt_free_learned/gt_train.json (no GPU)
   cache  ViT + FPN level 2 features of the sample at --imgsz with fix = true, fp16 chunks -> output/prompt_free_learned/feat_<imgsz>_<i>.npy
-  train  optimise the prompt on the cached features (Hungarian box + focal score loss on class-less GT, presence BCE), --cats voc|all
+  train  optimise the prompt on the cached features (Hungarian box + focal score loss on class-less GT, presence BCE), --cats voc|all,
+         --drop a,b: category names left out of the GT (they become negatives)
          -> output/prompt_free_learned/<name>.pt = {text_features [K,32,256], text_mask [K,32], labels}
   eval   COCO val2017 (images never trained on), full FP16 model: prompts = learned .pt files, words (object) or a word list (coco80 = the 80 true
          names, 5 slots per pass); class-less box and mask recall, AR@100, AP@0.5 for seen (VOC) / unseen (non-VOC) / all categories,
@@ -177,9 +178,10 @@ def cmd_train(a):
     locate = [(i, j) for i, f in enumerate(feats) for j in range(len(f))]
     rows = rows[:n]
     dev_n = a.dev
+    drop = set(x for x in a.drop.split(",") if x)
     sel = []
     for k, r in enumerate(rows[:n - dev_n]):
-        keep = [i for i, c in enumerate(r["cats"]) if a.cats == "all" or c in VOC]
+        keep = [i for i, c in enumerate(r["cats"]) if (a.cats == "all" or c in VOC) and c not in drop]
         if keep:
             sel.append(k)
     sel = sel[:a.limit] if a.limit else sel
@@ -202,7 +204,7 @@ def cmd_train(a):
 
     def gt_of(k):
         r = rows[k]
-        keep = [i for i, c in enumerate(r["cats"]) if a.cats == "all" or c in VOC]
+        keep = [i for i, c in enumerate(r["cats"]) if (a.cats == "all" or c in VOC) and c not in drop]
         return (torch.tensor([r["boxes"][i] for i in keep], device="cuda").reshape(-1, 4).clamp(0, 1),
                 torch.tensor(r["crowd"], device="cuda").reshape(-1, 4))
 
@@ -538,7 +540,7 @@ def main():
     t.add_argument("--slots", type=int, default=1); t.add_argument("--init", default="object"); t.add_argument("--lr", type=float, default=3e-3)
     t.add_argument("--epochs", type=int, default=3); t.add_argument("--batch", type=int, default=8); t.add_argument("--dev", type=int, default=300)
     t.add_argument("--w-cls", type=float, default=2.0); t.add_argument("--seed", type=int, default=0); t.add_argument("--imgsz", type=int, default=420)
-    t.add_argument("--limit", type=int, default=0); t.add_argument("--no-pad", dest="pad", action="store_false"); t.add_argument("--anomaly", action="store_true")
+    t.add_argument("--drop", default=""); t.add_argument("--limit", type=int, default=0); t.add_argument("--no-pad", dest="pad", action="store_false"); t.add_argument("--anomaly", action="store_true")
     e = sub.add_parser("eval")
     e.add_argument("prompts", nargs="+"); e.add_argument("--n", type=int, default=500); e.add_argument("--imgsz", type=int, default=420)
     e.add_argument("--nms", type=float, default=0.7); e.add_argument("--mask-size", type=int, default=36)
