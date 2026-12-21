@@ -209,7 +209,7 @@ Still open: the 15-45% of the shrink below H = 50 that the mis-scaling test does
 
 ## 6. Sub-block pruning: `prune.py` (formerly `--prune`)
 
-**Verdict: per config, through `prune.py`; no fixed list ships.** The fixed list of 16 ViT sub-blocks (the old `--prune`) is 20% faster for -0.03 AP@0.5 on `person` at 420 but breaks other classes (dog -0.25, 20 invented boxes): it was ranked on person/car/chair, and which blocks a model can lose depends on the classes. Since 2026-12-19 `prune.py <config> --images DIR` ranks the 64 ViT sub-blocks for that config's classes and imgsz on the user's own images, against the unpruned model's detections (no labels), keeps blocks while the mean same-object score drop stays under `--max-drop` (0.02) with nothing gone or invented, and writes the list into `<config>_pruned.txt`. Not verified yet: the first run (50 COCO images, person and car, 420) was stopped by the user's call during the single-cut ranking at layer 6 of 32, about 1 minute per sub-block, so a full run takes over an hour. Results of the old list and its panels in `prune/`.
+**Verdict: per config, through `prune.py`; no fixed list ships.** The fixed list of 16 ViT sub-blocks (the old `--prune`) is 20% faster for -0.03 AP@0.5 on `person` at 420 but breaks other classes (dog -0.25, 20 invented boxes): it was ranked on person/car/chair, and which blocks a model can lose depends on the classes. Since 2026-12-19 `prune.py <config> --images DIR` ranks the 64 ViT sub-blocks for that config's classes and imgsz on the user's own images, against the unpruned model's detections (no labels), keeps blocks while the mean same-object score drop stays under `--max-drop` (0.02) with nothing gone or invented, and writes the list into `<config>_pruned.txt`. Verified end to end on 2026-12-21 (below): 4-6 sub-blocks per config cost about 6-8% of the time and at most 0.01 AP@0.5. Results of the old list and its panels in `prune/`.
 
 
 A sub-block is switched off by replacing it with zero, so only the residual passes and the block is not in the ONNX at all. 106 sub-blocks = ViT 64 (32 layers x attention, mlp) + DETR encoder 18 + decoder 24. No retraining.
@@ -242,6 +242,28 @@ How to read it:
 - **Pruning does not hallucinate.** Up to 14 blocks not one box appeared where the unpruned engine had nothing (one did at 16). What does happen is the mirror image of the point above: scores move in both directions, so some boxes the unpruned engine held just under 0.5 rise over it. A few of those are real people (recall gained), most are not labelled (precision 0.741 -> 0.715): doubtful boxes that were already there, now counted.
 - **Is 10 the maximum?** It is where it still costs almost nothing: AP 0.646 against 0.653, as good as 6. At 14 every number is worse (AP 0.634, 12% of the objects under the threshold, the first object lost) and at 16 it is clearly too much: recall 0.591 (25 people fewer), AP 0.623, one object in seven under the threshold and the first invented box. There is no cliff, the cost grows by about 0.005 of score per block. 10 is where almost nothing is lost; 16 is the limit of the option: 20% faster for 0.04-0.07 of score per object, to be used with a lower score threshold (at 0.5 it finds 405 people instead of 430). More than 16 was not measured as an engine; the eager search had the mean score at 0.52 with 20 blocks.
 - **Lowering the threshold gives the recall back, not the precision.** `--prune` at a 0.4 threshold finds exactly as many people as the unpruned engine at 0.5 (430 of 685, recall 0.628), but with 298 boxes that match no label instead of 150 (precision 0.591 against 0.741); at 0.45: recall 0.610, precision 0.649. The scores of true and doubtful boxes do not drop by the same amount, so the shift cannot be undone by one threshold.
+
+### `prune.py` run end to end (2026-12-21)
+
+20 COCO val2017 images (outside the first 300) for `person`, 24 images (6 each with person, dog, cat, car) for the 4-class set; 420, fix on, eager FP16. The ranking takes about 4 s per sub-block at 20 images, 7 minutes with the greedy pass (the 1 min per sub-block of the stopped run was the load and a busy GPU; no change to the script was needed). Both lists were chosen by the script's rule (`--max-drop 0.02`, nothing gone or invented) and ended at 6 sub-blocks: `person` = `mlp:21, mlp:30, attention:25, mlp:29, attention:26, mlp:24`; person+dog+cat+car = `mlp:29, mlp:24, mlp:30, mlp:28, attention:25, attention:21`. Both rank late MLPs and `attention:25` as the cheapest cuts. Engines were built for the first 2, 4, 6 of each list (plus the top 8 single cuts for `person`) and compared on COCO val2017 300 images with `tools/compare.py engines --boot 1000` (dog and cat 1500 images, only 6 and 10 labelled dogs and cats in the first 300); ms are the median of 3 `tools/bench.py` runs, one engine per process, GPU under 70 C (`prune/run_2026-12-21.csv`).
+
+| engine | blocks cut | ms b1 | ms b4 | AP@0.5 person (685) | dog (63, n 1500) | cat (65, n 1500) | car (67) |
+|---|---|---|---|---|---|---|---|
+| person | 0 | 64.7 | 213.7 | 0.666 | | | |
+| person | 2 | 62.9 | 207.8 | 0.657 (-0.009 [-0.019, -0.000]) | | | |
+| person | 4 | 61.2 | 201.9 | 0.658 (-0.008 [-0.017, +0.001]) | | | |
+| person | 6 | 59.5 | 196.3 | 0.657 (-0.009 [-0.017, -0.001]) | | | |
+| person | 8 (top singles) | 57.9 | 190.3 | 0.642 (-0.024 [-0.035, -0.012]), 2 gone, 2 invented | | | |
+| 4 classes | 0 | 78.6 | 274.6 | 0.666 | 0.879 | 0.946 | 0.536 |
+| 4 classes | 2 | 77.1 | 269.0 | 0.663 (-0.003) | | | 0.553 (+0.017) |
+| 4 classes | 4 | 75.4 | 263.5 | 0.664 (-0.002) | 0.880 (+0.001 [-0.010, +0.014]) | 0.947 (+0.001) | 0.563 (+0.027) |
+| 4 classes | 6 | 73.6 | 257.5 | 0.667 (+0.001 [-0.010, +0.011]) | 0.867 (-0.012 [-0.035, +0.006]) | 0.953 (+0.007) | 0.553 (+0.017) |
+
+- **Worth it, modestly:** about 0.85 ms (1.3%) per sub-block at batch 1 and 2.9 ms per batch of 4, 1 class or 4: 6 blocks = -8% (1 class), -6% (4 classes). Less than the old 16-block list (-20%) and no broken class: no object gone and nothing invented in any k <= 6 engine, `dog` is held (the old list lost 0.25).
+- **The cost is a few hundredths of score on a few objects**, not AP: the 4-class k6 engine moves the mean score of the same object by -0.01 (person) and -0.02 (dog), 9% of the dogs fall under 0.5 (0 of them labelled), 14 doubtful dog boxes cross 0.5 (none labelled). Every AP CI of the 4-class engines contains 0.
+- **The ranking set matters more than k.** The 20-image `person` list (63 reference boxes) cost the engine a significant -0.009 even at 2 blocks, while the 24-image 4-class list (128 boxes, mixed classes) cost `person` nothing at 6. Rank on many boxes of varied classes (a 4-class list is probably fine for `person` alone, not tested); `--n 20` is too few for a single class.
+- **k = 8 passes the limit** (`person`: gone 2, invented 2, AP -0.024), where the script's greedy pass had stopped at 6: the rule `--max-drop 0.02` with nothing gone or invented is the right stop.
+- Recommendation: use `prune.py` per config on 20+ images with the class mix of the deployment, keep what it takes (about 6 blocks), check with `compare.py engines` on the classes that matter. It buys about 6-8% (5 ms at 1 class) for at most 0.01 AP; it is not a lever for a big saving. For more, a smaller imgsz is cheaper (section 7).
 
 ### At imgsz 700
 
