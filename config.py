@@ -26,6 +26,15 @@ def normalize_class(c):
     return "-".join(class_label(c).split())
 
 
+def external(classes):
+    """classes = external:K[:dynamic] -> (K, dynamic): the text features come at runtime from the OvdExternalText plugin (plugin/), not from constants."""
+    if len(classes) != 1 or not classes[0].startswith("external:"):
+        return None
+    parts = classes[0].split(":")
+    assert len(parts) in (2, 3) and (len(parts) == 2 or parts[2] == "dynamic"), f"classes {classes[0]!r}: external:K or external:K:dynamic"
+    return int(parts[1]), len(parts) == 3
+
+
 def parse_prune(text):
     out = []
     for item in text.replace("\n", ",").split(","):
@@ -72,7 +81,9 @@ def variant_tag(cfg):
 def engine_dir(cfg, classes=None):
     S, mode = cfg["imgsz"], cfg["mode"]
     if mode == "baked":
-        name = f"sam3_{S}_baked_" + "_".join(normalize_class(c) for c in (classes if classes is not None else cfg["classes"]))
+        cl = classes if classes is not None else cfg["classes"]
+        ext = external(cl)
+        name = f"sam3_{S}_baked_" + (f"external{ext[0]}" + ("_dynamic" if ext[1] else "") if ext else "_".join(normalize_class(c) for c in cl))
     else:
         name = f"sam3_{S}_{mode}"
     return os.path.join(ROOT, "weight", name + variant_tag(cfg))
@@ -93,6 +104,12 @@ def manifest(cfg, classes=None):
                                                    outputs=dict(features="text_features", mask="text_mask"))),
                     source=source)
     classes = cfg["classes"] if classes is None else classes
+    ext = external(classes)
+    if ext:
+        return dict(contract=CONTRACT[mode], model="sam3", engine="sam3.engine", input=inp, outputs=dict(detections="detections", masks="masks"),
+                    max_batch=cfg["max_batch"], classes=dict(mode="baked", labels=[f"slot{i}" for i in range(ext[0])],
+                                                            external=dict(plugin="libovd_text.so", set="ovd_set_text", slots=ext[0], dynamic=ext[1],
+                                                                          max_len=CTX_LEN, dim=TEXT_DIM)), source=source)
     return dict(contract=CONTRACT[mode], model="sam3", engine="sam3.engine", input=inp, outputs=dict(detections="detections", masks="masks"),
                 max_batch=cfg["max_batch"], classes=dict(mode="baked", labels=[class_label(c) for c in classes]), source=source)
 

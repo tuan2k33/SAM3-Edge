@@ -48,6 +48,7 @@ MASK_SIZE = 36
 
 
 PRUNE_VIT = ()
+PLUGIN_LIB = os.path.join(ROOT, "output", "plugin_build", "libovd_text.so")
 
 
 class Zero(nn.Module):
@@ -308,6 +309,56 @@ class Sam3Wrapper(nn.Module):
         return self.core(pixel_values, self.text_feat_all.unsqueeze(0).expand(B, -1, -1, -1), self.text_mask_all.unsqueeze(0).expand(B, -1, -1))
 
 
+class _ExternalText(torch.autograd.Function):
+    """ONNX node OvdExternalText (plugin/external_text.cpp): text_features [K,32,256] fp16 + text_mask [K,32] bool copied on every run from the buffer the
+    host fills with ovd_set_text; dynamic adds a size tensor and gives k rows (k set at runtime, at most K). Eager: zeros."""
+
+    @staticmethod
+    def forward(ctx, anchor, K, dynamic):
+        return anchor.new_zeros(K, CTX_LEN, 256), torch.zeros(K, CTX_LEN, dtype=torch.bool, device=anchor.device)
+
+    @staticmethod
+    def symbolic(g, anchor, K, dynamic):
+        outs = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=int(dynamic), plugin_version_s="1", plugin_namespace_s="", outputs=3 if dynamic else 2)
+        feat, mask = outs[0], outs[1]
+        rows = None if dynamic else K
+        feat.setType(anchor.type().with_sizes([rows, CTX_LEN, 256]))
+        mask.setType(anchor.type().with_dtype(torch.bool).with_sizes([rows, CTX_LEN]))
+        return feat, mask
+
+
+class ExternalSam3Wrapper(nn.Module):
+    """baked with external text (classes = external:K[:dynamic]): Sam3Wrapper with the constants replaced by the OvdExternalText plugin, so the classes change
+    at runtime without a rebuild. dynamic: the DETR runs B*k rows for the k classes set, the outputs are padded back to K slots (zero scores)."""
+
+    def __init__(self, sam3, imgsz, K, dynamic):
+        super().__init__()
+        self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=None if dynamic else K)
+        self.K, self.dynamic = K, dynamic
+        self.register_buffer("anchor", torch.zeros(1))
+        self.register_buffer("cls_ids", torch.arange(K, dtype=torch.float32))
+
+    def forward(self, pixel_values):
+        B = pixel_values.shape[0]
+        feat, mask = _ExternalText.apply(self.anchor, self.K, self.dynamic)
+        if not self.dynamic:
+            return self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
+        k = feat.shape[0]
+        c = self.core
+        rep = lambda t: t.unsqueeze(1).expand(-1, k, *t.shape[1:]).flatten(0, 1)
+        fpn2, fpn_pos, fpn0, fpn1 = c.vision_enc(pixel_values)
+        tf = feat.unsqueeze(0).expand(B, -1, -1, -1).flatten(0, 1)
+        tm = mask.unsqueeze(0).expand(B, -1, -1).flatten(0, 1)
+        boxes_px, scores, masks = c.rows(rep(fpn2), rep(fpn_pos), rep(fpn0), rep(fpn1), tf, tm)
+        boxes_px, scores = boxes_px.unflatten(0, (B, k)), scores.unflatten(0, (B, k))
+        cls_id = self.cls_ids[:k].to(scores.dtype).view(1, -1, 1).expand_as(scores)
+        det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
+        pad = self.K - k
+        det = F.pad(det, (0, 0, 0, 0, 0, pad))
+        masks = F.pad(masks.unflatten(0, (B, k)), (0, 0, 0, 0, 0, 0, 0, pad))
+        return det.flatten(1, 2), masks.flatten(1, 2)
+
+
 class TextEncoderWrapper(nn.Module):
     """Only holds text_encoder + text_projection (what get_text_features() actually calls) -- NOT a reference to the full sam3 model, otherwise
     ONNX export serializes the whole vision backbone as unused initializers (bloated the first attempt's text_encoder.onnx to 1.4GB)."""
@@ -423,13 +474,16 @@ def export_baked(args):
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     model, processor = load(args)
-    text_embeds, attn_masks = encode_concepts(model, processor, args.classes)
-
-    wrapper = Sam3Wrapper(model, text_embeds, attn_masks, args.imgsz).to(args.device).eval()
+    ext = config.external(args.classes)
+    if ext:
+        wrapper = ExternalSam3Wrapper(model, args.imgsz, *ext).to(args.device).eval()
+    else:
+        text_embeds, attn_masks = encode_concepts(model, processor, args.classes)
+        wrapper = Sam3Wrapper(model, text_embeds, attn_masks, args.imgsz).to(args.device).eval()
     dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
     with torch.no_grad():
         detections, masks = wrapper(dummy)
-    nc = len(args.classes)
+    nc = ext[0] if ext else len(args.classes)
     print(f"[Check] detections {tuple(detections.shape)} expect [1,{nc * Q},6]; masks {tuple(masks.shape)}; "
           f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
     export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
@@ -442,7 +496,8 @@ def export_baked(args):
     config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
         S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
-        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
+        extra = shlex.split(args.trt_args) + ([f"--staticPlugins={PLUGIN_LIB}"] if ext else [])
+        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, extra)
 
 
 def export_text_encoder(model, processor, args, out_dir):

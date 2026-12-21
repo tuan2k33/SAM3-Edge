@@ -11,6 +11,7 @@ pair, (3) runs on every inferred frame and (2) only when the classes change (dee
 
 Usage (from the repo root): python3 tools/bench.py [--imgsz 420] [--batch 1 2 4]
 
+--plugin LIB [--k N]: load the OvdExternalText plugin (and set N classes) for external-text engines.
 --engines A B ...: only time these engines instead, at every --batch, --rounds times, each run started once the GPU is under --cool C
 (this laptop throttles above ~75 C; timings right after builds are wrong).
 """
@@ -124,7 +125,18 @@ def main():
     ap.add_argument("--engines", nargs="+")
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--cool", type=float, default=62)
+    ap.add_argument("--plugin", help="OvdExternalText library (plugin/) for engines with external text; --k: classes set in it before timing")
+    ap.add_argument("--k", type=int, default=0)
     args = ap.parse_args()
+    if args.plugin:
+        import ctypes
+        lib = ctypes.CDLL(args.plugin, mode=ctypes.RTLD_GLOBAL)
+        if args.k:
+            feat = torch.zeros(args.k, 32, 256, dtype=torch.float16, device="cuda")
+            mask = torch.zeros(args.k, 32, dtype=torch.bool, device="cuda")
+            mask[:, 0] = True
+            torch.cuda.synchronize()
+            assert lib.ovd_set_text(ctypes.c_void_p(feat.data_ptr()), ctypes.c_void_p(mask.data_ptr()), args.k) == 0
     if args.engines:
         bench_cool(args.engines, args.batch, args.rounds, args.cool)
         return
