@@ -1,6 +1,6 @@
 # Notes
 
-The research record of this repo, by topic: what holds, what was tried and dropped (key number, reason), what is open. Usage is in the [README](../README.md). Scripts behind a shipped decision sit next to this file (`box_fix/`, `window/`, `rope/`, `mask_fix/`, `prune/`, `profile/`, `prompt_free/`, `objectness/`); reusable tools are in `tools/`; dropped scripts are in git (`git show 216c018:<path>`).
+The research record of this repo, by topic: what holds, what was tried and dropped (key number, reason), what is open. Usage is in the [README](../README.md). Scripts behind a shipped decision sit next to this file (`box_fix/`, `window/`, `rope/`, `mask_fix/`, `prune/`, `profile/`, `prompt_free/`, `objectness/`, `saco/`); reusable tools are in `tools/`; dropped scripts are in git (`git show 216c018:<path>`).
 
 Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings repeat to about ±10% (the laptop throttles above ~75 C). Accuracy sets: COCO val2017, 300 images with person/car/dog/cup (`box_fix/residual.py`) unless noted.
 
@@ -92,6 +92,18 @@ The ViT window alone barely changes anything (IoU 0.764 -> 0.761, AP +0.004): it
 
 SAM3.1 (multiplex checkpoint) shows the same shrink; not supported. `box_fix/compare_bus.py` draws bus.jpg against the 1008 model.
 
+**Check on SA-Co/Gold** (SAM3's own benchmark, SA-1B subset: 997 images, 13258 image-phrase pairs of which 5590 have no object, mostly 2-4-word phrases; boxes only; `saco/run.py`, `saco/score.py`, eager FP16). Against the GT of annotator a (score >= 0.5, IoU 0.5; cgF1 = 100 x positive micro F1 x pair-level MCC; human = annotator b):
+
+| | F1 | MCC | cgF1 | AP50 | false positive on empty pairs | cgF1 1 / 2 / 3 / 4+ words |
+|---|---|---|---|---|---|---|
+| stock 1008 | 0.679 | 0.772 | 52.4 | 0.843 | 16.7% | 58.9 / 54.3 / 49.9 / 46.7 |
+| 672 `fix = true` | 0.630 | 0.766 | 48.3 | 0.811 | 16.8% | 51.9 / 50.5 / 45.1 / 45.5 |
+| 672 stock | 0.572 | 0.767 | 43.8 | 0.773 | 16.8% | 46.8 / 45.5 / 41.1 / 43.1 |
+| 336 `fix = true` | 0.406 | 0.703 | 28.5 | 0.644 | 14.1% | 28.9 / 28.1 / 26.9 / 35.2 |
+| human (b vs a) | 0.694 | 0.851 | 59.1 | | 8.7% | 64.4 / 61.5 / 55.1 / 53.3 |
+
+Against the 1008 detections (32085 objects >= 0.5): 672 fix IoU 0.871, lost 24.0% (77% of them still there under 0.5), invented 11.8%, w / h bias -3.3 / -2.1%; 672 stock IoU 0.803, lost 29.1%, invented 19.0%, w / h -10.5 / -7.4%, centre -3.7 / -3.2%; 336 fix IoU 0.804, lost 63.6%. Same picture as COCO: the fix removes the bias and the centre shift (+4.4 cgF1 at 672, all from localisation: MCC unchanged), what is left is small objects (672, 1008 width 0-32 px: lost 50%, w -8.7%). Longer phrases cost the 1008 model and people alike; presence (MCC, empty-pair false positives) does not depend on imgsz. Eager timings: ViT 512 / 218 / 74 ms per image at 1008 / 672 / 336, head 41 / 18 / 8 ms per pair. The other 6 subsets need the MetaCLIP images (Roboflow).
+
 ## 3. Masks (`mask_fix/`)
 
 Both fixes shipped; 420 `person` on COCO: mask IoU vs GT 0.545 -> 0.675, area vs GT 0.65 -> 0.87, boxes and scores unchanged.
@@ -179,4 +191,4 @@ TensorRT, 420 b1 (`--dumpProfile` scaled to the unprofiled median):
 
 ## 8. Not measured
 
-`text` accuracy beyond person with the current defaults; 1008 as a TensorRT engine for the profile; non-square inputs (camera aspect ratios); 960 / patch 20 against 672 / patch 14 box tightness; `pad72` on TensorRT; masks against the 1008 masks; compound prompts (`person using phone`).
+`text` accuracy beyond person with the current defaults; 1008 as a TensorRT engine for the profile; non-square inputs (camera aspect ratios); 960 / patch 20 against 672 / patch 14 box tightness; `pad72` on TensorRT; masks against the 1008 masks; compound prompts one by one (`person using phone` against `person`; by phrase length see section 2).
