@@ -131,6 +131,42 @@ Recall = share of COCO val2017 ground-truth instances (first 200 images, 1444 in
 
 `research/generic_prompts.py` (removed, `git show 216c018:research/generic_prompts.py`) showed that class-agnostic text prompts ("object", "thing", ...) do not work with the detector (best: recall 0.21-0.42 vs 0.90 when the prompt is the true class names, `generic_prompts.log`), which is why prompt-free uses the tracker.
 
+### Probe: is the learned prompt a word, and can real embeddings do the same without training (2026-12-21)
+
+**Verdict: no real word, and no training-free combination of real embeddings, gets there.** The learned prompt's nearest neighbour among 32,307 candidates (COCO names, ~560 everyday nouns, generic words and phrases, all CLIP-vocabulary words) is the word `object` (rank 1 of both cosine and token-match; cosine 0.92 to `all_t8`), then `an object`, `some object`, `objects`, `item`, `thing`; `everything` ranks about 12,000. That proximity is partly by construction (training starts from the `object` tokens), and it is no use: `object` scores 0.483 against 0.752. A small move in the post-text-encoder space is what the 8 trained tokens buy, and no word lives there. The best training-free constructions reach 0.66-0.71 recall; the learned prompt also has the score calibration (AP@0.5 0.47 against 0.04-0.10 for every real-embedding prompt), which no construction gets. Averaging VOC names only gives `voc20/pooled_x1` 0.710 / 0.731 / 0.682 (all / VOC / non-VOC), against `voc_t8` 0.731 / 0.775 / 0.669: on the 60 unseen classes it is even slightly above the trained prompt in recall, but not in AP (0.051 against 0.210) and not on the seen ones.
+
+Script `prompt_free/probe_prompt.py` (`prep`, `eval`; word lists in `probe_vocab.py`), results in `output/prompt_free_learned/probe/` (`nearest.json`, `dev.json`, `eval.json`, `eval_picks.json`). Same protocol as above (500 val2017 images, 420, class-less NMS 0.7, top 100, box recall at IoU 0.5), run through the decoder on cached ViT features, which reproduces the earlier numbers to 0.002. 92 constructions were first scored by recall on a dev split (the last 300 cached train2017 images, held out of both learned prompts), then the best of each family and all the baselines on the eval 500. Built from lists of names: `c80` the 80 COCO names, `voc20` the 20 VOC names, `obj` 559 everyday object nouns (furniture, tools, food, animals, vehicles, devices; no sky/wall/road).
+
+| prompt | R@0.5 all / VOC / non-VOC | AP@0.5 all / VOC / non-VOC | dev R all |
+|---|---|---|---|
+| word `object` | 0.483 / 0.376 / 0.634 | 0.043 / 0.011 / 0.044 | 0.491 |
+| word `thing` | 0.563 / 0.490 / 0.665 | 0.067 / 0.018 / 0.075 | 0.570 |
+| words `objects` / `an object` / `some object` | 0.556 / 0.476 / 0.668, 0.543 / 0.447 / 0.677, 0.555 / 0.465 / 0.682 | 0.040, 0.076, 0.099 (all) | 0.555, 0.552, 0.563 |
+| **learned `all_t8`** | **0.752** / 0.781 / 0.711 | 0.475 / 0.419 / 0.344 | 0.761 |
+| **learned `voc_t8`** | 0.731 / 0.775 / 0.669 | 0.472 / 0.509 / 0.210 | 0.739 |
+| 80 true names, 5 slots x 16 passes (earlier) | 0.745 / 0.755 / 0.732 | n/a | n/a |
+| `voc20` pooled (mean of all valid tokens of 20 names, one token) | 0.710 / 0.731 / 0.682 | 0.101 / 0.060 / 0.051 | 0.719 |
+| `voc20` mean_pad (mean over padded features, mask = union) | 0.692 / 0.726 / 0.644 | 0.077 / 0.064 / 0.023 | 0.699 |
+| `voc20` minus 0.25 x mean(sky, wall, floor, road, grass, background, ...) | 0.694 / 0.723 / 0.654 | 0.081 / 0.061 / 0.029 | 0.693 |
+| `voc20` `object` + 1.5 (mean - `object`) | 0.685 / 0.729 / 0.623 | 0.085 / 0.075 / 0.024 | 0.681 |
+| `voc20` 8 names x 4 tokens in one slot | 0.673 / 0.702 / 0.632 | 0.092 / 0.093 / 0.019 | 0.687 |
+| `voc20` one long prompt "person. bicycle. car. ..." (32 tokens) | 0.689 / 0.710 / 0.660 | 0.094 / 0.060 / 0.048 | 0.708 |
+| `c80` pooled | 0.678 / 0.671 / 0.687 | 0.086 / 0.040 / 0.058 | 0.693 |
+| `c80` mean_pad | 0.660 / 0.646 / 0.680 | 0.087 / 0.049 / 0.046 | 0.661 |
+| `c80` 32 name tokens concatenated | 0.664 / 0.655 / 0.678 | 0.070 / 0.030 / 0.052 | 0.676 |
+| `c80` frequency-weighted mean | 0.622 / 0.626 / 0.618 | 0.049 / 0.032 / 0.021 | 0.621 |
+| `c80` one long prompt (truncated to 32 tokens) | 0.602 / 0.566 / 0.651 | 0.039 / 0.019 / 0.027 | 0.612 |
+| `c80` `object` + 4 sd along PC1 of the names | 0.604 / 0.554 / 0.674 | 0.066 / 0.023 / 0.059 | 0.610 |
+| `obj` (559 nouns) pooled | 0.661 / 0.640 / 0.691 | 0.081 / 0.035 / 0.059 | 0.672 |
+| `obj` mean over valid tokens | 0.669 / 0.669 / 0.668 | 0.084 / 0.053 / 0.037 | 0.671 |
+
+What the constructions showed (dev recall, all):
+- **Pooling to one token beats everything else** (0.72 `voc20`, 0.69 `c80`, 0.67 `obj`): repeating the pooled vector 1, 3 or 8 times is identical (attention over equal tokens). Mean over padded features (the token positions are not aligned across names, so the mean blurs BOS/EOS and first words) and mean over valid tokens only come after it (0.70 / 0.68 `voc20`); per-token L2 normalisation hurts (0.65 / 0.56 / 0.58).
+- **More classes does not help**: 20 names > 80 names > 559 nouns in all-recall, and 80 names / 559 nouns are better on non-VOC (0.69) than on VOC (0.67-0.70). The VOC-only mean keeps non-VOC at 0.682 (above `object` 0.634, level with `voc_t8` 0.669), so averaging real names generalises as far as the trained prompt does in recall.
+- **Token concatenation** (8 x 4, 16 x 2, 32 content tokens in one slot) depends on which names are drawn (three seeds: 0.60-0.69) and is never above the pooled mean.
+- **Arithmetic**: `object` + a (mean - `object`) peaks at a = 1 (the mean itself) and falls off beyond (a = 3: 0.31-0.58); subtracting stuff words (sky, wall, floor, ...) never helps by more than noise (0.69 at b = 0.25, falling to 0.50-0.67 at b = 1); adding the first principal direction of the name embeddings to `object` helps only a little over `object` itself (0.60 at 4 sd, 0.41-0.54 below that) and stays far under the mean. Frequency weighting (0.62) is worse than the flat mean (0.66).
+- Every real-embedding prompt has the word prompts' score problem: AP@0.5 0.04-0.10, the pooled prompts keep no detection at all at score >= 0.3 (0.0 dets per image; `all_t8` 7.9, `voc_t8` 4.9), so they need a very low threshold and a host that keeps 100 boxes per image; only training moves the scores (AP 0.47). If a training-free general prompt is wanted, use the one-token mean of the VOC (or any ~20 everyday) names, with a low score threshold; for the trained prompt's recall and scores, train.
+
 ## 5. Boxes at imgsz != 1008: the grid and the size patch
 
 **Verdict: shipped** (part of `fix = true`): the 71/72 decoder grid and the box size in cells / 72, both the identity at 1008, grounded in the trained geometry. `person` @420 AP@0.5 0.487 -> 0.653. Evidence below (formerly `BOX_SHRINK.md`); scripts in `box_fix/`.
