@@ -19,7 +19,7 @@ from transformers.models.sam3 import Sam3Model, Sam3Processor
 
 CLASSES = ["person", "car", "dog", "cup"]
 REF = 420
-OUT = os.path.join(ROOT, "research", "mask_fix", "runs")
+OUT = os.path.join(ROOT, "output", "mask_fix", "runs")
 
 
 def images(n, coco):

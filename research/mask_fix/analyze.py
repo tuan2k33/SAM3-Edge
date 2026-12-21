@@ -18,11 +18,11 @@ CLASSES = ["person", "car", "dog", "cup"]
 F = 420
 M = 36
 VARIANTS = ["full", "m36", "crop", "box"]
-RUNS = [("1008", "stock"), ("1008", "fix"), ("700", "stock"), ("700", "fix"), ("420", "stock"), ("420", "fix"), ("1008", "stock_xattn"), ("420", "fix_xattn")]
+RUNS = [("1008", "stock"), ("672", "fix"), ("672", "stock"), ("336", "fix")]
 
 
 def load_run(s, f):
-    p = os.path.join(HERE, "runs", f"{s}_{f}.npz")
+    p = os.path.join(ROOT, "output", "mask_fix", "runs", f"{s}_{f}.npz")
     if not os.path.exists(p): return None
     z = np.load(p)
     per = defaultdict(list)
