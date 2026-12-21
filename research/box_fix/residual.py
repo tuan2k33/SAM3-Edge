@@ -26,6 +26,7 @@ Run spec  <imgsz>[s|lb|p]:<variant>  (s = stock SAM3: set_fix(False), ViT and de
   c72             the content cells alone in the 72-cell frame of 1008 (no padding tokens): DETR encoder and decoder positions (i+1)/72, RPB grid i/72
                   (fix.GRID_FRAME), boxes in units of the 72 frame (no size patch), boxes x 72 / grid
   l<k>            the boxes after decoder layer k (0..5, 5 = the output) instead of the output
+  keep            (s only) keep the variant's box patches on the stock ViT instead of forcing them off, e.g. 420s:nosize+keep
   ...+...         combinations, e.g. 1008:e30d30 or 420:e72d72+l2
 
     HF_TOKEN=offline HF_HUB_OFFLINE=1 python research/box_fix/residual.py 1008s:ship 420s:ship 420:ship 420:nobox 420:e72d72 [--n 300]"""
@@ -125,9 +126,11 @@ def pos_for(g, B, frame=None):
 
 
 def parse(v):
-    o = dict(box="ship", e=None, d=None, s=None, l=5, rpbc=False, k72=0, qxy=False, gstock=False, crop=False, cropd=False, pad=None, c72=False)
+    o = dict(box="ship", e=None, d=None, s=None, l=5, rpbc=False, k72=0, qxy=False, gstock=False, crop=False, cropd=False, pad=None, c72=False, keep=False)
     for p in v.split("+"):
-        if p == "c72":
+        if p == "keep":
+            o["keep"] = True
+        elif p == "c72":
             o["c72"] = True
         elif p in ("pad72", "pad72z"):
             o["pad"] = p
@@ -307,7 +310,7 @@ def run_all(tag):
         print(f"[{s}] features {tuple(feats[0].shape)}", flush=True)
         for v in variants:
             o = parse(v)
-            if stock:
+            if stock and not o["keep"]:
                 o["box"] = "nobox"
             preds = []
             for it, f, sc in zip(items, feats, scales):
