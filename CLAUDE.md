@@ -8,6 +8,7 @@ Docs, all English: `README.md` (users), `SPRINT.md` (state and plan), `research/
 
 - `.venv` (Python 3.14) is layered on the shared `~/.dev/venv` through `_base_env.pth` (torch, tensorrt, transformers, onnx, onnxconverter-common come from there; `.venv` adds ftfy, iopath, pybind11, pyyaml). Run everything with `.venv/bin/python`; install with `uv pip install --python .venv/bin/python ...`. One TensorRT (11) and one Python: never add a second.
 - An engine only loads in the TensorRT version that built it: the ONNX is what travels, rebuild with `trtexec`. `run_trtexec` reuses `weight/timing.cache`; delete it after a TensorRT or driver change.
+- `weight` is a symlink to `~/.dev/weights/SAM3-Edge` (ext4: export writes and `trtexec` reads ~1 GB files, slow through `/mnt/c`); deepstream-ovd reads it as `../SAM3-Edge/weight`.
 - `test/data` is a symlink to the shared `~/.dev/data` (only add files). `coco/val2017.zip` is there; `coco128` and the pedestrian videos are not.
 - 7 GB RAM, 4 GB GPU. Export traces the FP32 model on CPU (`device = cpu`) and converts the ONNX to FP16; the export process can be OOM-killed while `trtexec` runs (the child keeps going, check the engine). `--set trt_args="--memPoolSize=workspace:1536 --builderOptimizationLevel=1"` and `--skip-trt` help. Set `HF_HUB_OFFLINE=1` (load 20-36 min -> 15 s); scripts that want `HF_TOKEN` run with `HF_TOKEN=offline HF_HUB_OFFLINE=1`.
 - Timings right after builds are wrong (the GPU throttles above ~75 C): let it cool.

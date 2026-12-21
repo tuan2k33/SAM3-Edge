@@ -1,5 +1,5 @@
 # engines, ONNX, timing cache
-weight/
+/weight
 *.pt
 !prompts/*.pt
 *.onnx
