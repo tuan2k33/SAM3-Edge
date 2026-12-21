@@ -167,6 +167,33 @@ What the constructions showed (dev recall, all):
 - **Arithmetic**: `object` + a (mean - `object`) peaks at a = 1 (the mean itself) and falls off beyond (a = 3: 0.31-0.58); subtracting stuff words (sky, wall, floor, ...) never helps by more than noise (0.69 at b = 0.25, falling to 0.50-0.67 at b = 1); adding the first principal direction of the name embeddings to `object` helps only a little over `object` itself (0.60 at 4 sd, 0.41-0.54 below that) and stays far under the mean. Frequency weighting (0.62) is worse than the flat mean (0.66).
 - Every real-embedding prompt has the word prompts' score problem: AP@0.5 0.04-0.10, the pooled prompts keep no detection at all at score >= 0.3 (0.0 dets per image; `all_t8` 7.9, `voc_t8` 4.9), so they need a very low threshold and a host that keeps 100 boxes per image; only training moves the scores (AP 0.47). If a training-free general prompt is wanted, use the one-token mean of the VOC (or any ~20 everyday) names, with a low score threshold; for the trained prompt's recall and scores, train.
 
+### Less clutter: accessory-free training and post-processes (2026-12-21)
+
+**Verdict: nothing training-free works, and retraining helps only a little.** `all_t8` at score >= 0.15 draws 25 boxes per image, and only 25% of them match a GT box (30% sit mostly inside a GT box without matching it, 44% elsewhere); at >= 0.3 it is 7.9 per image (51% / 15% / 34%). Dropping GT classes from training (`learn_prompt.py train --drop a,b`, the dropped objects become negatives; same recipe, same cached images) keeps recall and moves clutter by about 10%: `noacc_t8` (backpack, umbrella, handbag, tie, suitcase) is no better than `all_t8` (accessory recall 0.589 against 0.594, dets 7.8 against 7.9 at 0.3, AP 0.455 against 0.475: the five classes were helping the score), `nohand_t8` (those plus cell phone, remote, tennis racket, baseball bat, baseball glove, frisbee, toothbrush) is the best of them (AP 0.490, 7.0 dets at 0.3 with 55% matched, 23.0 at 0.15, non-accessory recall 0.756 against 0.760, accessory recall 0.561 against 0.594). The containment suppression costs 0.15-0.17 recall at every setting: COCO is full of small GT boxes inside a larger one (cups on a table, people in a bus or in front of a truck), and a detector that finds them is punished. Minimum box area removes mostly real small objects too (COCO "small" GT, under 1% of the frame, are 58% found at top 100; 0.001 keeps 54%, 0.003 42%, 0.01 15%) and leaves medium and large recall untouched (0.973 / 0.993) while cutting dets per image by 14% (0.001), 33% (0.003), 55% (0.01) at 0.15. The part-like share does not move with the area filter (0.28-0.30): those boxes are not small. The score threshold is the remaining lever: 0.3 gives 7-8 boxes per image.
+
+`prompt_free/clutter.py <names> --post t:r[:minarea]` (no GPU, reads `dets_*.json`; `n` = off) prints these numbers; results in `output/prompt_free_learned/clutter.json`. Containment `t:r` = drop a detection with intersection / own area >= t inside a higher-scoring one while its area <= r x that one's. 500 val2017 images, 420, class-less NMS 0.7, top 100; recall at IoU 0.5 with no score threshold; dets and shares at score >= 0.15 / >= 0.3; "part" = unmatched with intersection / own area >= 0.8 with a GT box.
+
+| prompt / post-process | R all / VOC / non-VOC | R accessory (5 cls) / other | R small / med / large | AP@0.5 | dets/img 0.15 (matched/part/other) | dets/img 0.3 (matched/part/other) |
+|---|---|---|---|---|---|---|
+| `all_t8` | 0.751 / 0.780 / 0.711 | 0.594 / 0.760 | 0.584 / 0.973 / 0.993 | 0.475 | 25.1 (.25/.30/.44) | 7.9 (.51/.15/.34) |
+| `all_t8` + contain 0.9:0.25 | 0.588 / 0.659 / 0.489 | 0.394 / 0.599 | 0.391 / 0.810 / 0.978 | 0.418 | 15.5 (.32/.17/.51) | 6.7 (.53/.10/.37) |
+| `all_t8` + contain 0.9:0.1 | 0.613 / 0.681 / 0.518 | 0.444 / 0.622 | 0.405 / 0.857 / 0.993 | 0.429 | 17.1 (.31/.21/.49) | 7.0 (.52/.11/.36) |
+| `all_t8` + contain 0.8:0.5 (0.8:0.25, 0.9:0.5) | 0.554 (0.579, 0.567) | 0.317 / 0.566 | n/a | 0.402 | 12.9 (.36/.12/.53) | 6.4 |
+| `all_t8` + minarea 0.001 | 0.728 / 0.751 / 0.695 | 0.583 / 0.736 | 0.543 / 0.973 / 0.993 | 0.479 | 21.7 (.29/.30/.41) | 7.4 (.53/.15/.32) |
+| `all_t8` + minarea 0.003 | 0.656 / 0.674 / 0.631 | 0.528 / 0.663 | 0.418 / 0.973 / 0.993 | 0.451 | 16.9 (.33/.28/.39) | 6.5 (.57/.13/.30) |
+| `all_t8` + minarea 0.005 | 0.598 / 0.610 / 0.581 | 0.511 / 0.603 | 0.317 / 0.973 / 0.993 | 0.421 | 14.5 (.35/.27/.38) | 6.0 (.58/.12/.30) |
+| `all_t8` + minarea 0.01 | 0.502 / 0.510 / 0.490 | 0.444 / 0.505 | 0.152 / 0.970 / 0.993 | 0.370 | 11.4 (.38/.25/.37) | 5.0 (.60/.12/.28) |
+| `all_t8` + contain 0.9:0.25 + minarea 0.003 | 0.529 / 0.583 / 0.454 | 0.344 / 0.539 | 0.288 / 0.810 / 0.978 | 0.398 | 11.2 (.40/.16/.44) | 5.6 (.59/.09/.32) |
+| `noacc_t8` | 0.747 / 0.777 / 0.704 | 0.589 / 0.755 | 0.576 / 0.974 / 0.993 | 0.455 | 24.4 (.25/.29/.46) | 7.8 (.50/.15/.36) |
+| `noacc_t8` + contain 0.9:0.25 | 0.583 / 0.649 / 0.491 | 0.372 / 0.594 | 0.385 / 0.806 / 0.971 | 0.400 | 14.8 (.33/.16/.51) | 6.7 (.52/.10/.38) |
+| `noacc_t8` + minarea 0.003 | 0.653 / 0.667 / 0.633 | 0.522 / 0.660 | 0.413 / 0.974 / 0.993 | 0.433 | 16.7 (.33/.27/.40) | 6.4 (.56/.13/.32) |
+| **`nohand_t8`** | 0.746 / 0.776 / 0.704 | 0.561 / 0.756 | 0.573 / 0.973 / 0.998 | **0.490** | 23.0 (.27/.28/.45) | 7.0 (.55/.14/.31) |
+| `nohand_t8` + contain 0.9:0.25 | 0.571 / 0.654 / 0.454 | 0.344 / 0.583 | 0.368 / 0.794 / 0.978 | 0.427 | 13.9 (.35/.16/.49) | 6.1 (.57/.09/.33) |
+| `nohand_t8` + minarea 0.001 | 0.724 / 0.749 / 0.688 | 0.550 / 0.733 | 0.535 / 0.973 / 0.998 | 0.494 | 20.0 (.31/.28/.41) | 6.7 (.58/.13/.29) |
+| `nohand_t8` + minarea 0.003 | 0.652 / 0.672 / 0.623 | 0.511 / 0.659 | 0.410 / 0.973 / 0.998 | 0.466 | 15.7 (.35/.26/.39) | 5.9 (.62/.11/.27) |
+
+Chosen: `nohand_t8` alone (or with `minarea 0.001` as a parser option if the user wants fewer tiny boxes at -0.02 recall), score threshold 0.3 for fewer boxes. Engine `weight/sam3_420_baked_object_nohand_t8` (built with `--output-dir`: the folder name comes from the label `object`), engine vs eager: R@0.5 0.747 / AP 0.491 / 7.0 dets at 0.3 against 0.746 / 0.490 / 7.0. The "part-like" share is a proxy: a person's head box inside the person GT counts, but so does a correct small object the annotators missed; look at the video before trusting it.
+
 ## 5. Boxes at imgsz != 1008: the grid and the size patch
 
 **Verdict: shipped** (part of `fix = true`): the 71/72 decoder grid and the box size in cells / 72, both the identity at 1008, grounded in the trained geometry. `person` @420 AP@0.5 0.487 -> 0.653. Evidence below (formerly `BOX_SHRINK.md`); scripts in `box_fix/`.
