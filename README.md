@@ -27,6 +27,8 @@ python3 export.py configs/text.txt                            # -> weight/sam3_6
 
 Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `max_rows`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
 
+The first `baked` export for a given size and class count traces the model into a template ONNX cached under `~/.cache/sam3-edge/baked/` (about 1 GB each); later class sets of the same count reuse it and only build the engine.
+
 `tools/manifest.py <config> [--set ...]` writes `manifest.json` for an engine built before it existed, without rebuilding.
 
 ## Engine contracts `ovd/1` and `ovd/2`
