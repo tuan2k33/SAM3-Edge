@@ -18,7 +18,7 @@
 
 ## Next
 - Measure the CPU side of masks in deepstream-ovd (copy to host, parser resample, nvdsosd) as run_baked.py fps with masks vs `output-instance-mask=0`, which the profile did not cover.
-- Done 2026-12-21: `text` is split (`ovd/2`, `research/NOTES.md` section 12): no reload on a class change, head memory 390 MiB at `max_rows` 8 (978 MiB at 20), AP 0.664 vs 0.665 single. End-to-end numbers are in deepstream-ovd's SPRINT.
+- Done 2026-12-21: `text` is split (`ovd/2`, `research/NOTES.md` section 12): no reload on a class change, head memory 390 MiB at `max_rows` 8 (978 MiB at 20), AP 0.664 vs 0.665 single. End to end (2 file cameras): 50.8 fps total with masks, cached class change 0.5 s, new class 6.6 s, no stall (deepstream-ovd SPRINT). The old single-engine text files are in `weight/sam3_420_text_single`.
 - Waiting: `prune.py` (the lighter-ViT lever), written, not verified end to end (the 50-image test was stopped during the ranking, ~1 min per sub-block). Run it on a small set (e.g. `--n 20`), check the list with `tools/compare.py engines`, and consider ranking on fewer images to speed it up.
 - Idea, not started: evaluate stock vs `fix = true` on SA-Co/Gold (SAM3's own benchmark, more complete labels than COCO); read its license and access terms first.
 - Plan for other repos: a second exporter on the contract (Grounding DINO, Apache-2.0) in its own `<Model>-Edge` repo; deepstream-ovd tracks it. YOLOE dropped (AGPL-3.0).
