@@ -1,0 +1,2 @@
+run,n_img,labels,recall,ap50,w_pct,h_pct,miou
+1008s_ship_n300,300,1271,0.8537,0.905,-1.742,0.457,0.8682

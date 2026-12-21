@@ -2,16 +2,26 @@
 apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the default) = the 4 fixes, set_fix(False) = stock SAM3.
 
     BOX_SIZE_FIX  w, h of each query's reference box given in cells / 72 (the grid patch is switched by set_fix)
+    RPB_CELLS     research only, default False: the RPB deltas (grid - box edge) given in cells / 72 (x H/72) before the log encoding
+    BOX_XY_CELLS  research only, default False: the size patch also scales the box centre (x, y x H/72, the query in the 72 frame)
+    GRID_FRAME    research only, default None: the RPB grid is arange(H) / GRID_FRAME (the cells placed in a GRID_FRAME-cell frame)
+    SIZE_GRID     research only, default None: the grid the size patch assumes instead of the real one (mis-states the size, research/NOTES.md section 5)
     VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
     GLOBAL_ROPE   RoPE step of the global layers: one (one position per patch), interp (stock, squeezed into the trained span) or third
 """
+import math
+
 import torch
 
-from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, Sam3SinePositionEmbedding, Sam3ViTRotaryEmbedding
+from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder, Sam3SinePositionEmbedding, Sam3ViTRotaryEmbedding, box_cxcywh_to_xyxy
 
 
 _TRAIN_GRID = 72
 BOX_SIZE_FIX = True
+SIZE_GRID = None
+RPB_CELLS = False
+BOX_XY_CELLS = False
+GRID_FRAME = None
 VIT_WINDOW = "auto"
 GLOBAL_ROPE = "one"
 _TRAIN_WINDOW = 24
@@ -33,28 +43,48 @@ def _grid_positions(n, step):
 
 
 def _get_coords_denom_fix(self, height, width, dtype, device):
+    if GRID_FRAME:
+        return tuple((torch.arange(0, n, device=device, dtype=torch.float32) / GRID_FRAME).to(dtype) for n in (height, width))
     coords_h = (torch.arange(0, height, device=device, dtype=torch.float32) / (height - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
     coords_w = (torch.arange(0, width, device=device, dtype=torch.float32) / (width - 1) * (_TRAIN_GRID - 1) / _TRAIN_GRID).to(dtype)
     return coords_h, coords_w
 
 
 _decoder_forward, _encode_boxes, _stock_get_coords = Sam3DetrDecoder.forward, Sam3SinePositionEmbedding.encode_boxes, Sam3DetrDecoder._get_coords
+_stock_rpb = Sam3DetrDecoder._get_rpb_matrix
 
 
 def _decoder_forward_size_fix(self, *args, **kwargs):
     shapes = kwargs.get("spatial_shapes")
-    self.position_encoding.cells = (int(shapes[0, 0]), int(shapes[0, 1])) if BOX_SIZE_FIX and shapes is not None else None
+    cells = (SIZE_GRID, SIZE_GRID) if SIZE_GRID else (int(shapes[0, 0]), int(shapes[0, 1])) if shapes is not None else None
+    self.position_encoding.cells = cells if BOX_SIZE_FIX else None
     return _decoder_forward(self, *args, **kwargs)
 
 
 def _encode_boxes_in_cells(self, boxes):
     cells = getattr(self, "cells", None)
     if cells:
-        boxes = boxes * boxes.new_tensor([1.0, 1.0, cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID])
+        sx, sy = (cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID) if BOX_XY_CELLS else (1.0, 1.0)
+        boxes = boxes * boxes.new_tensor([sx, sy, cells[1] / _TRAIN_GRID, cells[0] / _TRAIN_GRID])
     return _encode_boxes(self, boxes)
 
 
+def _rpb_in_cells(self, reference_boxes, spatial_shape):
+    if not RPB_CELLS:
+        return _stock_rpb(self, reference_boxes, spatial_shape)
+    height, width = spatial_shape
+    boxes_xyxy = box_cxcywh_to_xyxy(reference_boxes)
+    batch_size, num_queries, _ = boxes_xyxy.shape
+    coords_h, coords_w = self._get_coords(height, width, dtype=reference_boxes.dtype, device=reference_boxes.device)
+    deltas_y = (coords_h.view(1, -1, 1) - boxes_xyxy.reshape(-1, 1, 4)[:, :, 1:4:2]).view(batch_size, num_queries, -1, 2) * (int(height) / _TRAIN_GRID)
+    deltas_x = (coords_w.view(1, -1, 1) - boxes_xyxy.reshape(-1, 1, 4)[:, :, 0:3:2]).view(batch_size, num_queries, -1, 2) * (int(width) / _TRAIN_GRID)
+    enc = lambda d: torch.sign(d * 8) * torch.log2(torch.abs(d * 8) + 1.0) / math.log2(8)
+    rpb = self.box_rpb_embed_y(enc(deltas_y)).unsqueeze(3) + self.box_rpb_embed_x(enc(deltas_x)).unsqueeze(2)
+    return rpb.flatten(2, 3).permute(0, 3, 1, 2).contiguous()
+
+
 Sam3DetrDecoder._get_coords = _get_coords_denom_fix
+Sam3DetrDecoder._get_rpb_matrix = _rpb_in_cells
 Sam3DetrDecoder.forward = _decoder_forward_size_fix
 Sam3SinePositionEmbedding.encode_boxes = _encode_boxes_in_cells
 
