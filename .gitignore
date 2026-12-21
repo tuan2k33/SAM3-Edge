@@ -1,6 +1,7 @@
 # engines, ONNX, timing cache
 weight/
 *.pt
+!prompts/*.pt
 *.onnx
 *.engine
 *.plan

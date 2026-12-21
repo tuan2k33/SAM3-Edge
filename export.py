@@ -468,8 +468,12 @@ def load(args):
     return model, processor
 
 
+PROMPT_FREE = "object@prompts/object.pt"
+
+
 def export_baked(args):
-    assert args.classes, "baked needs classes (in the config or --set classes=a,b)"
+    if not args.classes:
+        args.classes = args.cfg["classes"] = [PROMPT_FREE]
     out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")

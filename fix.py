@@ -1,4 +1,4 @@
-"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 5 and 7). Importing this module applies the two decoder box patches;
+"""The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 5 and 6). Importing this module applies the two decoder box patches;
 apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the default) = the 4 fixes, set_fix(False) = stock SAM3.
 
     BOX_SIZE_FIX  w, h of each query's reference box given in cells / 72 (the grid patch is switched by set_fix)
@@ -7,7 +7,7 @@ apply_vit sets the ViT window and RoPE positions for a grid. set_fix(True) (the 
     GRID_FRAME    research only, default None: the RPB grid is arange(H) / GRID_FRAME (the cells placed in a GRID_FRAME-cell frame)
     SIZE_GRID     research only, default None: the grid the size patch assumes instead of the real one (mis-states the size, research/NOTES.md section 5)
     VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
-    GLOBAL_ROPE   RoPE step of the global layers: one (one position per patch), interp (stock, squeezed into the trained span); research: third, quarter, off (all 0)
+    GLOBAL_ROPE   RoPE step of the global layers: interp (stock: the grid squeezed into the trained 0..24 span, the default), one (one position per patch); research: third, quarter, off (all 0)
     WIN_ROPE_SCALE research only, default None: the windowed layers get positions 0..w-1 times this (research/rope)
     WIN_ROPE_LAYERS research only, default None: the layer indexes WIN_ROPE_SCALE applies to (None: all windowed layers)
 """
@@ -25,7 +25,7 @@ RPB_CELLS = False
 BOX_XY_CELLS = False
 GRID_FRAME = None
 VIT_WINDOW = "auto"
-GLOBAL_ROPE = "one"
+GLOBAL_ROPE = "interp"
 WIN_ROPE_SCALE = None
 WIN_ROPE_LAYERS = None
 _TRAIN_WINDOW = 24
@@ -95,7 +95,7 @@ Sam3SinePositionEmbedding.encode_boxes = _encode_boxes_in_cells
 
 def set_fix(on):
     global BOX_SIZE_FIX, VIT_WINDOW, GLOBAL_ROPE
-    BOX_SIZE_FIX, VIT_WINDOW, GLOBAL_ROPE = (True, "auto", "one") if on else (False, "24", "interp")
+    BOX_SIZE_FIX, VIT_WINDOW, GLOBAL_ROPE = (True, "auto", "interp") if on else (False, "24", "interp")
     Sam3DetrDecoder._get_coords = _get_coords_denom_fix if on else _stock_get_coords
 
 
