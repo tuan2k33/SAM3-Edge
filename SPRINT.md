@@ -1,7 +1,7 @@
-# SPRINT (2026-12-21)
+# SPRINT (2026-12-22)
 
 ## Doing
-- Engines re-exported at 672 + `interp` (2026-12-22): `weight/sam3_672_baked_{person,object,car_truck}`, `sam3_672_text`. Next: check them with `tools/compare.py`, point deepstream-ovd's configs at them and run its pipelines briefly.
+- 2026-12-22: engines at 672 + `interp` in `weight/` (symlink to ext4): `sam3_672_baked_{person,object,car_truck}` (`max_batch` 4), `sam3_672_text`, `sam3_672_baked_external4`. Checked: baked person = text person on COCO (AP50 0.833), `check_split` ok; deepstream-ovd `run_text` (with a prompt-free camera) and `run_external` run. Open: `run_baked` hung twice with the old `max_batch` 16 engines (one source delivered no frames); rerun `run_baked` once with the batch-4 engines to confirm the VRAM cause.
 
 ## Next
 - **Non-square inputs** (priority): `W x H` for camera aspect ratios; grids that are whole 24-windows (1:1, 2:1, 4:1), squash vs pad, judged against the 1008 output of the same frames.
