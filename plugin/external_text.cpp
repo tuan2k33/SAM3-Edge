@@ -16,6 +16,8 @@ constexpr int32_t kCap = 64;
 constexpr int32_t kLen = 32;
 constexpr int32_t kDim = 256;
 constexpr size_t kFeatSlot = size_t(kLen) * kDim * sizeof(uint16_t);
+constexpr int32_t kGenMod = 8;
+constexpr uint16_t kHalfInt[kGenMod] = {0x0000, 0x3C00, 0x4000, 0x4200, 0x4400, 0x4500, 0x4600, 0x4700};
 
 struct Store
 {
@@ -24,7 +26,9 @@ struct Store
     uint16_t* feat[2] = {nullptr, nullptr};
     uint8_t* mask[2] = {nullptr, nullptr};
     int64_t* count[2] = {nullptr, nullptr};
+    uint16_t* gen[2] = {nullptr, nullptr};
     cudaEvent_t done[2] = {nullptr, nullptr};
+    cudaStream_t copy = nullptr;
     std::atomic<int> active{0};
     std::atomic<uint64_t> version{0};
 
@@ -32,16 +36,20 @@ struct Store
     {
         if (ready)
             return true;
+        if (cudaStreamCreateWithFlags(&copy, cudaStreamNonBlocking) != cudaSuccess)
+            return false;
         for (int s = 0; s < 2; ++s)
         {
             if (cudaHostAlloc(reinterpret_cast<void**>(&feat[s]), kFeatSlot * kCap, cudaHostAllocPortable) != cudaSuccess
                 || cudaHostAlloc(reinterpret_cast<void**>(&mask[s]), size_t(kLen) * kCap, cudaHostAllocPortable) != cudaSuccess
                 || cudaHostAlloc(reinterpret_cast<void**>(&count[s]), sizeof(int64_t), cudaHostAllocPortable) != cudaSuccess
+                || cudaHostAlloc(reinterpret_cast<void**>(&gen[s]), sizeof(uint16_t), cudaHostAllocPortable) != cudaSuccess
                 || cudaEventCreateWithFlags(&done[s], cudaEventDisableTiming) != cudaSuccess)
                 return false;
             std::memset(feat[s], 0, kFeatSlot * kCap);
             std::memset(mask[s], 0, size_t(kLen) * kCap);
             *count[s] = 1;
+            *gen[s] = kHalfInt[0];
         }
         ready = true;
         return true;
@@ -101,7 +109,7 @@ public:
 
     AsciiChar const* getPluginVersion() const noexcept override
     {
-        return "1";
+        return "2";
     }
 
     AsciiChar const* getPluginNamespace() const noexcept override
@@ -111,7 +119,7 @@ public:
 
     int32_t getNbOutputs() const noexcept override
     {
-        return mDynamic ? 3 : 2;
+        return mDynamic ? 4 : 3;
     }
 
     int32_t configurePlugin(DynamicPluginTensorDesc const*, int32_t, DynamicPluginTensorDesc const*, int32_t) noexcept override
@@ -123,8 +131,9 @@ public:
     {
         out[0] = DataType::kHALF;
         out[1] = DataType::kBOOL;
-        if (nbOutputs > 2)
+        if (nbOutputs > 3)
             out[2] = DataType::kINT64;
+        out[nbOutputs - 1] = DataType::kHALF;
         return 0;
     }
 
@@ -144,6 +153,8 @@ public:
         outputs[1].nbDims = 2;
         outputs[1].d[0] = rows;
         outputs[1].d[1] = eb.constant(kLen);
+        outputs[nbOutputs - 1].nbDims = 1;
+        outputs[nbOutputs - 1].d[0] = eb.constant(1);
         return 0;
     }
 
@@ -159,6 +170,8 @@ public:
             return d.type == DataType::kHALF;
         if (o == 1)
             return d.type == DataType::kBOOL;
+        if (o == getNbOutputs() - 1)
+            return d.type == DataType::kHALF;
         return d.type == DataType::kINT64;
     }
 
@@ -171,11 +184,9 @@ public:
         cudaStream_t stream) noexcept override
     {
         Store& s = store();
-        {
-            std::lock_guard<std::mutex> lock(s.m);
-            if (!s.init())
-                return 1;
-        }
+        std::lock_guard<std::mutex> lock(s.m);
+        if (!s.init())
+            return 1;
         int a = s.active.load();
         int32_t rows = mK;
         if (mDynamic)
@@ -186,7 +197,8 @@ public:
                 return 1;
         }
         if (cudaMemcpyAsync(outputs[0], s.feat[a], kFeatSlot * rows, cudaMemcpyHostToDevice, stream) != cudaSuccess
-            || cudaMemcpyAsync(outputs[1], s.mask[a], size_t(kLen) * rows, cudaMemcpyHostToDevice, stream) != cudaSuccess)
+            || cudaMemcpyAsync(outputs[1], s.mask[a], size_t(kLen) * rows, cudaMemcpyHostToDevice, stream) != cudaSuccess
+            || cudaMemcpyAsync(outputs[getNbOutputs() - 1], s.gen[a], sizeof(uint16_t), cudaMemcpyHostToDevice, stream) != cudaSuccess)
             return 1;
         cudaEventRecord(s.done[a], stream);
         return 0;
@@ -240,7 +252,7 @@ public:
 
     AsciiChar const* getPluginVersion() const noexcept override
     {
-        return "1";
+        return "2";
     }
 
     AsciiChar const* getPluginNamespace() const noexcept override
@@ -269,18 +281,24 @@ extern "C" __attribute__((visibility("default"))) int ovd_set_text(void const* f
     if (k < 0 || k > kCap)
         return 2;
     Store& s = store();
-    std::lock_guard<std::mutex> lock(s.m);
-    if (!s.init())
-        return 1;
-    int slot = 1 - s.active.load();
+    int slot;
+    {
+        std::lock_guard<std::mutex> lock(s.m);
+        if (!s.init())
+            return 1;
+        slot = 1 - s.active.load();
+    }
     cudaEventSynchronize(s.done[slot]);
+    std::lock_guard<std::mutex> lock(s.m);
     if (k > 0
-        && (cudaMemcpy(s.feat[slot], feat, kFeatSlot * k, cudaMemcpyDefault) != cudaSuccess
-            || cudaMemcpy(s.mask[slot], mask, size_t(kLen) * k, cudaMemcpyDefault) != cudaSuccess))
+        && (cudaMemcpyAsync(s.feat[slot], feat, kFeatSlot * k, cudaMemcpyDefault, s.copy) != cudaSuccess
+            || cudaMemcpyAsync(s.mask[slot], mask, size_t(kLen) * k, cudaMemcpyDefault, s.copy) != cudaSuccess
+            || cudaStreamSynchronize(s.copy) != cudaSuccess))
         return 1;
     std::memset(reinterpret_cast<uint8_t*>(s.feat[slot]) + kFeatSlot * k, 0, kFeatSlot * (kCap - k));
     std::memset(s.mask[slot] + size_t(kLen) * k, 0, size_t(kLen) * (kCap - k));
     *s.count[slot] = k < 1 ? 1 : k;
+    *s.gen[slot] = kHalfInt[(s.version.load() + 1) % kGenMod];
     s.active.store(slot);
     s.version.fetch_add(1);
     return 0;

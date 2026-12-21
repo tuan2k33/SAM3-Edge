@@ -122,7 +122,12 @@ def main():
         del ref_eng
         torch.cuda.empty_cache()
         K = outs[0].shape[0] // 200
-        print(f"\n[{','.join(classes)}] set in {t_set:.2f} ms (version {lib.ovd_text_version()}), engine slots {K}, reference {ref_path}")
+        gen = lib.ovd_text_version() % 8
+        tags = {int(round(v)) // K for o in outs for v in o[:, 5]}
+        assert tags == {gen}, f"generation tag {tags} in the class column, expected {gen} (class = slot + K * gen)"
+        for o in outs:
+            o[:, 5] -= gen * K
+        print(f"\n[{','.join(classes)}] set in {t_set:.2f} ms (version {lib.ovd_text_version()}, tag {gen} ok), engine slots {K}, reference {ref_path}")
         diff = max(float(np.abs(o[:len(classes) * 200] - r[:len(classes) * 200]).max()) for o, r in zip(outs, refs))
         print(f"  max |delta| over all raw rows: {diff:.4f}")
         for s, c in enumerate(classes):
