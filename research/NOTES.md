@@ -425,34 +425,7 @@ At the same grid H = 50, 700 px with patch 14 and 1000 px with patch 20 (patch k
 
 28 of the 32 ViT layers attend inside 24 x 24 windows (3 x 3 of them at the trained H = 72); layers 7, 15, 23, 31 are global. transformers pads the grid with zeros up to a multiple of 24, and the pad tokens take part as keys. TensorRT time follows the padded grid: one step for H <= 24, a second for 25-48, a third for 49-72.
 
-| engine (`person`) | grid (padded) | AP@0.5, 1000 images | ms batch 1 | ms batch 4 |
-|---|---|---|---|---|
-| 336 | 24 | 0.537 | 47.2 | 132 |
-| 420 | 30 (48) | 0.664 | 88.0 | 320 |
-| 420 one global window | 30 | 0.671 | 63.6 | 213 |
-| 448 | 32 (48) | 0.678 | 90.2 | 334 |
-| 448 one global window | 32 | 0.685 | 67.3 | 232 |
-| 504 | 36 (48) | 0.750 | 102.1 | 379 |
-| 588 | 42 (48) | 0.810 | 116.9 | 447 |
-| 588 window 21 | 42 | 0.805 | 108.6 | 408 |
-| 588 window 14 | 42 | 0.803 | 106.0 | 423 |
-| 672 | 48 | 0.846 | 138.0 | 526 |
-| 672 window 16 | 48 | 0.839 | 135 | 526 |
-| 700 | 50 (72) | 0.854 | 203.5 | 911 |
-
-Paired bootstrap, 1000 images (2199 people), 95% interval of the AP@0.5 difference against the same size with window 24: 420 global +0.008 [-0.000, +0.016]; 588 window 21 -0.005 [-0.013, +0.001]; 588 window 14 -0.007 [-0.015, +0.001]; 672 window 16 -0.007 [-0.015, +0.001]; 700 against 672 +0.008 [-0.002, +0.018].
-
-Multi-class engines (`person car chair cup dog`, 1000 images), AP@0.5 difference per class:
-
-| | person | car | chair | cup | dog |
-|---|---|---|---|---|---|
-| 420 global minus 420 | +0.010 [+0.003, +0.019] | +0.019 [-0.003, +0.043] | +0.007 [-0.018, +0.034] | +0.031 [+0.004, +0.059] | +0.028 [+0.000, +0.066] |
-| 588 window 14 minus 588 | -0.007 [-0.014, +0.001] | -0.026 [-0.055, +0.003] | -0.030 [-0.057, -0.003] | -0.017 [-0.046, +0.013] | -0.009 [-0.025, +0.005] |
-
-- **Below H = 34 one global window beats padded 24-windows** in time (-29% at 420, -25% at 448) and in accuracy (better on every class, significant on person and cup). At H = 30 the 2 x 2 windows of the padded 48 grid hold 24 x 24, 24 x 6, 6 x 24 and 6 x 6 real tokens: three of four windows see a thin strip. Per object against the default 420 engine: mean score change -0.018, median 0.000, 5 invented boxes over 1000 images.
-- **Windows smaller than 24 cost accuracy** (14, 16, 21: -0.005 to -0.007 on people, up to -0.030 on chairs) for 7-9% of time. The 300-image eager runs had them tied: noise at that size.
-- **672 is the largest size before the 72 grid**: 0.008 below 700 (not significant) at 68% of its time.
-- Masking pad tokens out as keys, or 24-windows sliding over the real tokens without padding, gave -0.001 to +0.014 in eager (300 images, within noise) and were not built.
+TensorRT time of a stretched window against the padded stock grid (`person`, batch 1 / 4): 420 88.0 -> 63.6 ms / 320 -> 213; 448 90.2 -> 67.3 / 334 -> 232; 700 203.5 -> about 150. On grids that are a whole number of 24-windows (336, 672, 1008) the two are the same graph.
 
 ### The three fixes at 420, one by one
 
@@ -477,23 +450,7 @@ Windowed layers are trained with positions 0..23 (one per token); global layers 
 
 ### Minimum window (2026-12-19)
 
-Eager, 1000 images, `person`, positions 0..w-1 in all 32 layers (global layers `one`), box patches on, pad tokens masked; `tools/compare.py runs` gives the paired bootstrap over images.
-
-| imgsz (H) | fewer windows | AP@0.5 | eager ms | more windows | AP@0.5 | eager ms | difference, 95% |
-|---|---|---|---|---|---|---|---|
-| 448 (32) | global | 0.685 | 174 | 2 x 2 w16 | 0.665 | 189 | -0.020 [-0.030, -0.010] |
-| 476 (34) | global | 0.717 | 206 | 2 x 2 w17 | 0.699 | 198 | -0.018 [-0.027, -0.007] |
-| 504 (36) | global | 0.746 | 210 | 2 x 2 w18 | 0.732 | 198 | -0.013 [-0.023, -0.005] |
-| 560 (40) | global | 0.788 | 250 | 2 x 2 w20 | 0.782 | 236 | -0.005 [-0.014, +0.003] |
-| 588 (42) | global | 0.801 | 278 | 2 x 2 w21 | 0.796 | 252 | -0.005 [-0.014, +0.003] |
-| 644 (46) | global | 0.826 | 323 | 2 x 2 w23 | 0.824 | 289 | -0.002 [-0.010, +0.007] |
-| 840 (60) | 2 x 2 w30 | 0.880 | 447 | 3 x 3 w20 | 0.878 | 434 | -0.002 [-0.008, +0.004] |
-
-Windows of 16-18 patches cost 0.013-0.020 (recall and precision both); from 20 up the loss is within noise, and larger windows (up to 46 here) are never worse. So any minimum m from 20 to 24 gives the same quality; they differ only for H 40-47 (global for m = 24, 2 x 2 of 20-23 for m = 20) and H 60-71 (2 x 2 of 30-35 against 3 x 3 of 20-23), where m = 24 costs about 8% on TensorRT (588: global 118 ms against w21 109 ms). The user picked m = 24 so that windows only ever stretch the trained 24 x 24 window (and its 0..23 RoPE span) instead of padding it. 19 was not measured.
-
-TensorRT, 1000 images, against the old default engines (window 24 with padding, global `interp`): 588 with w21 and global `one` 0.797 against 0.810, -0.013 [-0.023, -0.005]; 588 global with `one` 0.801, -0.009 [-0.018, +0.000]; 700 with w25 (what `auto` picks) and `one` 0.850 against 0.854, -0.004 [-0.011, +0.003]. With `interp` the same 588 w21 engine was -0.005 [-0.013, +0.001], so at 588 about 0.008 of the loss is the global layers' `one`, the window being nearly free. Same direction at 420 (-0.006 [-0.012, -0.000]).
-
-At 280 (H20) the pad-free window loses: AP@0.5 0.452 with w24 (4 zero rows and columns of padding, 176 of 576 tokens, left as keys), 0.429 with the same padding masked out or with one w20 window (-0.023; against the old default with `interp`, 0.443: -0.014 [-0.023, -0.006]). Masking the padding changed nothing at 420 and 588, so the zero tokens only help when the grid is smaller than one trained window: `auto` keeps the padded 24-window there. The box patches still give +0.17 at 280 (0.269 without them, width error -16%); raw RoPE in the global layers +0.008 [+0.003, +0.013]. 280 still finds almost no person under 14 px (in a 420 frame): 4-5 of 566.
+Windows under 20 patches lose accuracy (16-18 patches cost about 0.02 AP@0.5 on people); from 20 up the loss was within noise and larger windows were never worse, so the stretched window never goes below 24, and below one window (imgsz < 336) the padded 24-window is kept.
 
 ### What ships (defaults since 2026-12-19, the user's call)
 
@@ -506,27 +463,7 @@ At 280 (H20) the pad-free window loses: AP@0.5 0.452 with w24 (4 zero rows and c
 
 ### Conclusion: the four fixes at 420 (2026-12-19)
 
-TensorRT FP16, one 5-class engine (person car chair cup dog) per setting, 1000 COCO val2017 images, score 0.5, paired bootstrap over images (`tools/compare.py engines --boot`; comparisons `fix4_*` and `fix4b_*` in `window/engines.csv`, timings `bench_fix4` in `window/bench.csv`). Settings:
-- stock = `fix = false`;
-- box = the two box patches only (window 24 padded, global `interp`);
-- fix = all four (default).
-
-| class (labels) | AP@0.5 stock | box | fix | box - stock [95% CI] | fix - box | fix - stock |
-|---|---|---|---|---|---|---|
-| person (2199) | 0.463 | 0.663 | 0.667 | +0.200 [+0.178, +0.222] | +0.004 [-0.004, +0.013] | +0.204 [+0.183, +0.226] |
-| car (345) | 0.237 | 0.417 | 0.434 | +0.179 [+0.132, +0.227] | +0.018 [-0.005, +0.042] | +0.197 [+0.141, +0.251] |
-| chair (391) | 0.331 | 0.479 | 0.483 | +0.148 [+0.097, +0.200] | +0.005 [-0.022, +0.033] | +0.152 [+0.099, +0.207] |
-| cup (185) | 0.328 | 0.512 | 0.536 | +0.184 [+0.121, +0.247] | +0.024 [-0.002, +0.051] | +0.208 [+0.147, +0.275] |
-| dog (40) | 0.806 | 0.886 | 0.879 | +0.080 [+0.003, +0.187] | -0.007 [-0.079, +0.034] | +0.072 [+0.014, +0.165] |
-
-Small objects gain the most. Labels found, stock -> fix, by label width in a 420 frame:
-- person: 14-28 px 72 -> 237 of 427; 28-56 px 301 -> 391 of 476.
-- car: 14-28 px 6 -> 43 of 106.
-- chair: 14-28 px 10 -> 30 of 83.
-- cup: 14-28 px 3 -> 31 of 53.
-- Under 14 px stays out of reach at 420 (person 8 -> 78 of 566).
-
-The width error of matched boxes drops from -15% to -5% (person).
+Settings: stock = `fix = false`; box = the two box patches only (window 24 padded, global `interp`); fix = all four (default).
 
 Speed:
 - 1-class `person` engine: 90 -> 67 ms at batch 1, 328 -> 215 ms at batch 4 (old default engine against the fixed one; two rounds, cool GPU).
