@@ -10,7 +10,7 @@ import os
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PATCH = 14
 MODES = ("baked", "text")
-DEFAULTS = dict(mode="", imgsz="420", fix="true", checkpoint="facebook/sam3", opset="17", device="cpu",
+DEFAULTS = dict(mode="", imgsz="672", fix="true", checkpoint="facebook/sam3", opset="17", device="cpu",
                 min_batch="1", opt_batch="4", max_batch="", classes="", trt_args="", prune="", max_rows="8", opt_rows="4")
 MAX_BATCH = {"baked": 16, "text": 4}
 CONTRACT = {"baked": "ovd/1", "text": "ovd/2"}

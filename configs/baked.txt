@@ -1,6 +1,6 @@
 [export]
 mode = baked
-imgsz = 420
+imgsz = 672
 fix = true
 classes = person
 checkpoint = facebook/sam3

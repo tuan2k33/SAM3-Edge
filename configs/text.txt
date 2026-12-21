@@ -1,6 +1,6 @@
 [export]
 mode = text
-imgsz = 420
+imgsz = 672
 fix = true
 checkpoint = facebook/sam3
 opset = 17
