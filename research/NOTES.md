@@ -466,20 +466,20 @@ TensorRT time of a stretched window against the padded stock grid (`person`, bat
 
 ### The three fixes at 420, one by one
 
-Eager, 300 images, `person`. Grid = 71/72 decoder grid, size = sine w, h x H/72, global = one ViT window over the whole grid (w30, global layers `interp`).
+Eager, 300 COCO images, `person` `car` `dog` `cup` (oracle prompts), against the stock 1008 detections of the same images (`research/box_fix/residual.py`, `residual_vs1008.py`); AP is COCO AP against the labels (`eval_gt.py`). Grid = 71/72 decoder grid, size = box size x H/72, window = one ViT window over the whole grid with one RoPE position per patch (off: stock padded ViT and squeezed RoPE). Lost = stock-1008 objects with no pair; invented = detections with no stock-1008 pair; bias = mean of (box - stock 1008 box) / stock 1008 box over the pairs.
 
-| grid | size | global | recall | precision | AP@0.5 | w err | h err | mIoU | mIoU >= 2% |
+| grid | size | window | IoU | lost | invented | w bias | h bias | AP | AP50 |
 |---|---|---|---|---|---|---|---|---|---|
-| | | | 0.496 | 0.593 | 0.474 | -15.3% | -6.7% | 0.756 | 0.785 |
-| x | | | 0.514 | 0.613 | 0.487 | -14.7% | -5.8% | 0.776 | 0.805 |
-| | x | | 0.577 | 0.698 | 0.599 | -5.3% | -1.9% | 0.782 | 0.822 |
-| x | x | | 0.623 | 0.740 | 0.655 | -5.7% | -1.5% | 0.808 | 0.856 |
-| | | x | 0.518 | 0.623 | 0.494 | -15.4% | -6.4% | 0.751 | 0.781 |
-| x | | x | 0.527 | 0.633 | 0.506 | -14.6% | -5.4% | 0.779 | 0.810 |
-| | x | x | 0.600 | 0.722 | 0.612 | -4.3% | -1.7% | 0.779 | 0.820 |
-| x | x | x | 0.638 | 0.761 | 0.672 | -5.2% | -1.0% | 0.811 | 0.859 |
+| | | | 0.764 | 63.5% | 494 | -14.1% | -7.7% | 0.275 | 0.498 |
+| x | | | 0.788 | 62.6% | 484 | -13.5% | -6.8% | 0.310 | 0.515 |
+| | x | | 0.769 | 54.1% | 294 | -3.6% | -2.8% | 0.348 | 0.634 |
+| x | x | | 0.804 | 51.2% | 256 | -4.4% | -2.4% | 0.432 | 0.660 |
+| | | x | 0.759 | 62.4% | 480 | -14.5% | -7.7% | 0.282 | 0.507 |
+| x | | x | 0.787 | 61.9% | 472 | -13.7% | -6.8% | 0.315 | 0.522 |
+| | x | x | 0.770 | 53.1% | 292 | -3.6% | -2.6% | 0.355 | 0.643 |
+| x | x | x | 0.810 | 50.9% | 251 | -4.3% | -2.2% | 0.439 | 0.669 |
 
-The size patch fixes the width error (-15% -> -5%) and is worth +0.125 alone. The grid patch alone gives +0.013 (the boxes are still too small to reach IoU 0.5) but +0.056 on top of size: together +0.181, more than the sum. The global window adds +0.012 to +0.020 whatever else is on and does not touch the width error. The remaining -5% comes from small people (under 14 px wide in a 420 image: -23%; 56 px and wider: -2 to -3%).
+The size patch carries the width and height bias (-14% -> -4%, -8% -> -2%), halves the invented boxes (494 -> 294) and is worth +0.073 AP alone; the grid patch alone is +0.035 AP and moves IoU more than the size patch does (+0.024 against +0.005) because it removes the top-left shift of the centres, and on top of size it adds +0.084 AP, so together +0.157, more than the sum. The window changes IoU, lost and invented by at most 0.005, 1.1 points and 14 whatever else is on (AP +0.007 to +0.008) and does not touch the bias; it is a speed fix. Against stock 1008 the three together still lose 51% of the objects, mostly small ones (section 7, imgsz table below).
 
 ### RoPE positions
 
@@ -523,6 +523,20 @@ Speed:
 - **Size (x H/72).** The w, h half of each reference box's sine embedding was learned in units of 1/72 of the image per cell. At H cells the same object covers fewer cells, so w, h x H/72 gives the decoder the cell count it was trained on (identity at 1008). This patch carries most of the +0.15 to +0.20 per class.
 - **Stretched window.** Stock pads H = 30 up to 48. Three of the four 24-windows then see a thin strip, 61% of the tokens are zero keys, and TensorRT pays for a 48 x 48 grid. With n = max(1, H // 24) windows per side of at least 24 patches (one window at 336-658, 2 x 2 at 672-994, the trained 3 x 3 at 1008), windows are never smaller than in training and carry no padding. AP is unchanged (fix - box within noise for every class) and the engine runs 25-35% faster. Windows under 20 patches lose accuracy; 24 is the user's minimum. Below H 24 the padded window stays, because the pad tokens help there (+0.023 at 280).
 - **Raw RoPE.** Every layer gets one position per patch. In windowed layers this is what makes stretched windows work: the stock `precompute_positions` squeezes any window into 0..24, which costs up to 0.37 AP at w10. At w24 it is the identity. In the 4 global layers `one` and `interp` are within 0.01 of each other, and `one` was chosen for consistency. It is the only fix that is not the identity at 1008: steps of 1 instead of 1/3 in the global layers, 0.878 against 0.874 on 300 images.
+
+### AP and fidelity at 336, 672 and 1008 (2026-12-21)
+
+Same 300 images and metrics as above; stock = `fix = false` (`336s`), fixed = `fix = true` as shipped. IoU per 1008 box width in pixels (0-32 / 32-64 / 64-128 / 128-256 / 256+).
+
+| imgsz | fix | IoU | lost | invented | w bias | h bias | IoU by size bin | AP | AP50 |
+|---|---|---|---|---|---|---|---|---|---|
+| 336 | stock | 0.743 | 72.5% | 534 | -14.9% | -7.8% | .60 .55 .63 .72 .83 | 0.228 | 0.392 |
+| 336 | fix | 0.795 | 61.3% | 301 | -4.4% | -1.4% | .60 .65 .74 .83 .89 | 0.361 | 0.565 |
+| 672 | stock | 0.795 | 27.5% | 196 | -12.1% | -6.9% | .63 .71 .83 .90 .94 | 0.487 | 0.790 |
+| 672 | fix | 0.868 | 26.3% | 108 | -3.5% | -1.6% | .75 .83 .90 .93 .96 | 0.618 | 0.874 |
+| 1008 | fix | 0.959 | 7.6% | 84 | 0.0% | -0.1% | .94 .96 .97 .98 .98 | 0.703 | 0.903 |
+
+Stock 1008 itself: AP 0.706, AP50 0.903. Objects under 64 px at 1008 are what is lost: at 672 (fix) 51% of those under 32 px and 30% of 32-64 px, at 336 96% and 81%.
 
 ## 8. Dropped directions
 
