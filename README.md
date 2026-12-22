@@ -65,11 +65,11 @@ export.py configs/text.txt --set slots=K   (once per K)
 
 ### Input size
 
-SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for the chosen `imgsz` and puts the decoder back into the trained 72 x 72 geometry; the fixes aim at the stock 1008 model's behaviour at a smaller size. Smaller is much faster (1008 -> 420: about 2.9x) and loses small objects.
+SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for the chosen `imgsz` and keeps the DETR in the 72 x 72 frame it was trained in (up to 1008, a few extra tokens stand for the empty part); the fixes aim at the stock 1008 model's behaviour at a smaller size. Smaller is much faster (1008 -> 420: about 2.9x) and loses small objects.
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
-- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x672` has 25% fewer pixels than 952 for 0.02 less AP (small objects) and the fewest invented boxes. A wide input such as 1344x672 costs the pixels of 952 and is worse on every count: the rows of patches, not the columns, set the accuracy. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
+- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). Keep both sides at 1008 or less. A wide input such as 1344x672 costs the pixels of 952 and is worse on every count: the rows of patches, not the columns, set the accuracy. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning
@@ -85,7 +85,7 @@ SAM3-Edge/
 ├── export.py        # SAM3 -> ONNX -> TensorRT from an export config, plus manifest.json
 ├── config.py        # reads the export configs, names the engine folder, fills in the manifest
 ├── refit.py         # baked shell engines: build once with refittable class text, refit per class set
-├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
+├── fix.py           # the imgsz != 1008 fixes (DETR frame, decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prompts/         # object.pt, the learned prompt-free embedding
 ├── plugin/          # OvdExternalText TensorRT plugin (text mode)
@@ -103,7 +103,9 @@ SAM3-Edge/
 - `text` is a K-slot engine filled at runtime through a TensorRT plugin, with a shared text encoder.
 - The DeepStream pipelines live in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - Export settings in `configs/<mode>.txt`; pruning per config with `prune.py`.
-- `fix = true` (default) adds the stretched ViT window to the box fixes; at 1008 it gives stock SAM3's detections exactly. Re-export to get it.
+- `fix = true` (default) runs the DETR in its trained 72 x 72 frame at any size up to 1008: 672 person AP@0.5 0.833 -> 0.863 at the same speed, and far fewer lost and invented boxes at 336 and 420. Re-export every engine that is not 1008.
+- Non-square inputs get a ViT window per axis (896x504: 7% faster).
+- `fix = true` also stretches the ViT window; at 1008 it gives stock SAM3's detections exactly.
 - The mask head runs stock SAM3's prompt cross-attention.
 - Default imgsz 672; recommended 336 / 672 / 1008.
 - Empty `classes` = prompt-free engine.

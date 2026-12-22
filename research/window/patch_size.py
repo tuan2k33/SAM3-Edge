@@ -8,7 +8,7 @@ H = net size / patch; the ViT position embeddings are rebuilt for H by export._V
   up        w' = U^T w with U the bilinear upsample p -> 14: each p x p patch upscaled to 14 x 14 on its own, then the trained kernel
   bilinear  the kernel itself resized bilinearly to p x p
   area      bilinear, times (14/p)^2 so a flat patch gives the same response
-Box patches (--boxfix): none (transformers grid arange/H, no size patch), grid (71/72 grid only), size (arange/H + w,h x H/72), shipped (71/72 grid + size, as fix.py).
+Box patches (--boxfix): none (transformers grid arange/H, no size patch), grid (the grid of fix.py only: patch centres, 71/72 before 2026-12-22), size (arange/H + w,h x H/72), shipped (grid + size, as fix.py).
 --windows sets the window size of every windowed ViT layer (trained: 24, 3 x 3 windows at H = 72; H/3 keeps 3 x 3 at another H) and recomputes its RoPE
 positions: --rope interp uses the layer's own precompute_positions, i.e. arange(w) x 24/w (the trained span 0..24, squeezed or stretched), --rope raw
 uses arange(w) (the trained spacing of one per token); the global layers 7/15/23/31 are left to export._VisionEncoder. --attn: pad (transformers:

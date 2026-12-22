@@ -11,11 +11,11 @@ Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings 
 | Reference | fixes are judged against the stock 1008 model's own detections; COCO labels only describe the 1008 model (AP 0.706, AP50 0.903) | SAM3 is a general model, the goal is its 1008 behaviour at a smaller size (2) |
 | imgsz | default 672; recommended 336 / 672 / 1008 | whole 24-patch windows: the ViT runs as trained (1) |
 | ViT | windowed layers positions 0..w-1; global layers `interp` (step 24/H) | the damage is the number of layers with a wrong step; `interp` is stock at 1008 (1) |
-| Boxes | grid + size patch in the decoder | removes the -14% width bias (2) |
+| Boxes | up to 1008: the DETR runs in its trained 72 x 72 frame, the cells around the image as a few averaged grey tokens; a side over 1008: patch-centre grid + size patch | the DETR reads sizes in cells of a 72 frame; +0.02-0.03 AP for +0.5% time at 672 (2) |
 | Classes | one slot per class, N classes = N DETR passes | nothing training-free puts N classes in one slot (4) |
 | Prompt-free | official: empty `classes` = learned 8-token prompt `prompts/object.pt` | only training gives usable scores (5) |
 | Precision | FP16, strongly typed, `pixel_values` fp32 | (7) |
-| Input shape | square by default; `WxH` supported, `1008x672` for fast 16:9 | rows of patches cap accuracy; a mild squeeze invents the fewest boxes; the model is not at fault (1) |
+| Input shape | square by default; `WxH` supported, `1008x560` for fast 16:9 | rows of patches cap accuracy; a mild squeeze invents the fewest boxes; the model is not at fault (1) |
 | Masks | 36 x 36 output, parser bilinear over the box | at 672 as good as at 1008 for the same object (3) |
 | Live classes | `text` (`ovd/2`) = a baked engine with K plugin slots, a few K prebuilt (1, 2, 4), one shared text encoder | baked speed in stock `nvinfer`, 1.3 GB less VRAM than the three-engine split; the split paid only the rows in use but filled 3.9 GB of a 4 GB GPU (4) |
 | Baked export | refit of a cached shell engine | same detections, under a minute per class set (7) |
@@ -65,7 +65,7 @@ SAM3's ViT (patch 14) has 28 windowed layers (24 x 24 windows) and 4 global ones
 
 The lost objects are small: at 672 (fix) 48% of those under 32 px and 26% of 32-64 px at 1008, under 6% from 64 px; at 336 96% and 81%. 672 gives AP50 0.880 against 0.903 at 1008 (APs 0.347 vs 0.516) for ~2.3x less ViT time. At 1008 `fix = true` gives the stock detections exactly (every patch is the identity at 72).
 
-**Non-square input** (`aspect/`; `imgsz = WxH`, window from the short side, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops (`aspect/aspect.csv`):
+**Non-square input** (`aspect/`; `imgsz = WxH`, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops (`aspect/aspect.csv`):
 
 | input (grid across x down) | pixels | AP | APs | IoU vs 1008 | lost | invented |
 |---|---|---|---|---|---|---|
@@ -82,14 +82,50 @@ The lost objects are small: at 672 (fix) 48% of those under 32 px and 26% of 32-
 - Nothing in the model is broken. The 4 global layers are not the cause: confining them to squares of the short side (the ViT then runs exactly as side-by-side square passes) is worse at 1344x672 (AP 0.635, invented 7.7%) and 1008x672 (0.634). Per-axis RoPE (`fix.ROPE_ASPECT = "axis"`, 0.650) and padding 16:9 to 2:1 (0.645) change nothing.
 - Two square passes (two 672 crops at the frame edges, boxes merged by NMS) are the worst: AP 0.458, APl 0.559, invented 21%: objects on the seam come out as halves. They lose the fewest objects (8.4%), having 400 queries on the frame against 200.
 - At 0.23 M pixels 672x336 (48 x 24, whole trained windows) is the better pick over 476 (34 x 34, stretched windows): AP 0.454 vs 0.453, IoU to 1008 0.833 vs 0.820, invented 10.8 vs 11.5%, same time; but 24 rows lose 45% of the objects (APs 0.06), so only for large, near objects.
-- For 16:9 video: 952 or 1008 square for accuracy; 1008x672 for speed (25% fewer pixels than 952, eager 150 vs 209 s on the set, the fewest invented boxes, -0.02 AP, the loss in small objects); never 1344x672 (the pixels of 952, worse on every count). TensorRT, person, batch 1 / 2: 672 138.6 / 258.0 ms, 1344x672 277.0 / 540.7 ms, 952 297.6 / 559.9 ms, 1008 318.9 / 625.6 ms.
+- **A window per axis** (2026-12-22; the table above used one square window from the short side, which zero-pads the long side: 12-17% empty tokens at 896x504, 1120x630, 1176x672, 1274x714, 1344x756; 0-4% now). Window h x w = `resolve_window` of each axis, positions 0..h-1 and 0..w-1. A speed fix: 896x504 154.8 -> 143.4 ms (TensorRT b1), accuracy that of the stock padded 24-window (896x504 AP 0.645 vs 0.649, lost 21.8 vs 20.4%, invented 5.8 vs 5.9%). 420, 672, 1008, 1008x672 and 1344x672 are bit-identical to before.
+- **Global RoPE step, retried 2026-12-22**: `interp` = 1/n for n windows of 24 per side. Following stretched windows with 1/n per axis: 420 AP 0.464 -> 0.456, 952 0.705 both, 896x504 0.645 -> 0.647 with 1% more lost. The trained 1/3 at every size: 672 0.672 -> 0.667, 1008x560 0.687 -> 0.672. `interp` stays.
+- For 16:9 video (before the frame; now 1008x560 has the AP of 1008x672 with 17% fewer pixels, section 2): 952 or 1008 square for accuracy; 1008x672 for speed (25% fewer pixels than 952, eager 150 vs 209 s on the set, the fewest invented boxes, -0.02 AP, the loss in small objects); never 1344x672 (the pixels of 952, worse on every count). TensorRT, person, batch 1 / 2: 672 138.6 / 258.0 ms, 1344x672 277.0 / 540.7 ms, 952 297.6 / 559.9 ms, 1008 318.9 / 625.6 ms.
 
 Checks: the default forward is bit-identical to the eager research configs at 280, 420, 588, 700 (`window/engines/check_export5.log`); `fix = false` is bit-identical to the pre-2026-12 export.
 
 ## 2. Boxes at imgsz != 1008 (`box_fix/`)
 
-At grid H != 72 the stock decoder puts boxes toward the top-left and too small (width -14% at 336-504, -11% at 700, +8% at 1260). `fix.py` patches the decoder at import, both the identity at H = 72:
-1. **Grid**: `Sam3DetrDecoder._get_coords` returns `arange(H)/(H-1) * 71/72` (stock stretches the end to 1).
+**The DETR frame** (`fix.DetrFrame`, 2026-12-22; both sides up to 1008). The DETR encoder and decoder only ever saw 72 x 72 cells, so what a token says about size (the object is 10 cells wide) and its coordinates (10/72) agree only there. The image tokens take the positions of the cells in the middle of a 72 x 72 frame (the 200 queries all start at 0.38-0.63 of it), and the cells around them hold the features of a grey image. Those are nearly equal, so each 8 x 8 block is one mean token with + log 64 on its attention score (m equal tokens in a softmax = one token + log m): 60 extra tokens at 672, 36 at 1008x560, instead of 2880 and 2304. In this frame the grid and size patches below are the identity. At 1008 nothing is added (scores identical to stock, 150 images).
+
+150 images, 16:9 crops, against stock 1008, eager:
+
+| run | tokens in the DETR | AP | APs | IoU | lost | invented |
+|---|---|---|---|---|---|---|
+| 672, grid + size patches | 2304 | 0.649 | 0.377 | 0.887 | 20.6% | 6.1% |
+| **672, frame (shipped)** | 2364 | 0.677 | 0.441 | 0.908 | 16.2% | 5.7% |
+| 672 image on a grey 1008 canvas, stock SAM3 (what the arithmetic can give at this object size) | 5184 | 0.679 | 0.447 | 0.913 | 14.1% | 5.0% |
+| 672 image enlarged to 1008, stock SAM3 (loss of image detail only) | 5184 | 0.704 | 0.498 | 0.971 | 2.4% | 2.9% |
+| 1008x560, grid + size patches | 2880 | 0.663 | 0.392 | 0.897 | 17.4% | 4.8% |
+| **1008x560, frame (shipped)** | 2916 | 0.682 | 0.423 | 0.910 | 12.5% | 4.0% |
+
+The emptier the frame, the larger the gain (same set, before -> with the frame; 336 before is still the 71/72 grid):
+
+| input | extra tokens | AP | lost | invented |
+|---|---|---|---|---|
+| 336 | 72 | 0.345 -> 0.545 | 62.0 -> 40.8% | 18.1 -> 4.7% |
+| 420 | 78 | 0.464 -> 0.606 | 47.9 -> 31.5% | 11.9 -> 4.3% |
+| 1008x672 | 36 | 0.683 -> 0.681 | 10.6 -> 9.0% | 4.3 -> 4.1% |
+| 952 | 36 | 0.705 -> 0.703 | 9.2 -> 8.5% | 4.8 -> 5.1% |
+
+The last two are within noise. The tables further down and in section 1 were measured before the frame.
+
+TensorRT b1: 672 137.6 -> 138.3 ms, 1008x560 177.9 -> 178.5. Engines on 300 COCO images, person, 672 (`tools/compare.py`): AP@0.5 0.833 -> 0.863, recall 0.807 -> 0.831, wrong boxes 159 -> 128 (1008: 0.876, 0.844, 162). Mask IoU against GT 0.846 -> 0.849. The prompt-free slot, whose tokens were trained on the old decoder, loses a little (120 images, all COCO objects: AP50 0.608 -> 0.583, recall 0.872 -> 0.860; 1008 0.640): retrain `prompts/object.pt` to get it back.
+
+| Tried (672 unless noted) | Result |
+|---|---|
+| the 72 frame without tokens around the image ("fix the scale only") | AP 0.576, lost 27.1%; image centred 0.565 / 27.3%; queries started inside the image 0.559 / 40.4%; 1008x560 centred 0.657 / 18.8% |
+| grey tokens in the encoder only / the decoder only | 0.545, lost 27.3% / 0.663, lost 23.2%: the decoder gains most, both are needed |
+| block side 4 / 8 / 12 (image centred), 24 (corner) | AP 0.679 / 0.675 / 0.667, 0.617 with 180 / 60 / 20 / 5 tokens |
+| image in the corner instead of the centre (block 4) | 0.672 vs 0.679; 1008x560 0.687 vs 0.692 |
+| all 2880 grey tokens (`pad72`) | 0.680, lost 16.5%: no better than 60 |
+
+**The two decoder patches**, still what carries a side over 1008. At grid H != 72 the stock decoder puts boxes toward the top-left and too small (width -14% at 336-504, -11% at 700, +8% at 1260). `fix.py` patches the decoder at import, both the identity at H = 72. Both are needed (without the frame): 672 AP 0.649 -> 0.573 without the grid, 0.512 without the size, 0.487 without either.
+1. **Grid**: `Sam3DetrDecoder._get_coords` returns `(i + 0.5)/H - 0.5/72`: training gives the patch centred at `(i + 0.5)/72` the coordinate `i/72`, and this keeps that half-patch offset at any H (stock: `i/H`, which moves the offset with H). Until 2026-12-22 it was `arange(H)/(H-1) * 71/72`, which only matches the two ends; the tables below were measured with it. Centre against 71/72 (150 images, 16:9 crops, against stock 1008): 672 AP 0.633 -> 0.649, APs 0.344 -> 0.377, IoU 0.873 -> 0.887, invented 7.0 -> 6.1%; 1344x672 AP 0.687 both, APs 0.444 -> 0.470, invented 7.5 -> 7.1%. Plain `(i + 0.5)/H` (tried 2026-08) is worse than stock: it is off by half a patch at 72 too.
 2. **Size**: the w, h of the reference-box sine embedding in cells / 72 (`w x H/72`, `fix.BOX_SIZE_FIX`). Grounded, not fitted: mis-stating the size by 72/H at 1008 reproduces the shrink of grid H.
 
 Each fix alone at 420 (window on, against stock 1008):
@@ -242,6 +278,10 @@ TensorRT, 420 b1 (`--dumpProfile` scaled to the unprofiled median):
 - `weight/timing.cache` cuts a ViT build from 110 to 42 s; `HF_HUB_OFFLINE=1` cuts model load from 20-36 min to 15 s.
 - **Baked export without a build** (`refit.py`): the template ONNX (class text as graph inputs, cached per size and class count) gives one shell engine per template, batch profile, `trt_args`, TensorRT and GPU, built with `REFIT_INDIVIDUAL` and only `text_features` / `text_mask` refittable; every class set after that is a refit of those two weights. A shell built with `person` (3 tokens) and refit to `person`, `car` and the prompt-free `object` (8 tokens): every detection identical to an engine built for that class (835 / 97 / 1178 boxes, score change 0, `tools/compare.py`, 300 images), the same speed (672 b1 137.8 vs 138.2 ms, b4 543.1 vs 543.5). Time per new class set, `export.py` end to end at 672 into `weight/`: 44-67 s against 2-5 min for a `trtexec` build (the shell build itself 109-130 s once). Where it goes: Python imports (torch, transformers) 10-12 s, model load 2-9 s and the first text encode ~4 s (page cache), ONNX copy 9-13 s in parallel with the refit; the refit itself is 0.1 s, but `refit.py` spends ~7 s in `serialize()` and ~7 s writing 1 GB, 10-26 s in all depending on WSL I/O. That is the floor without a resident process: a refitted plan differs from the shell in ~220 KB spread over 4.4 MB (TensorRT folds text-derived constants), so it cannot be patched in place, and the per-folder ONNX cannot share the template's weights through a hard link or symlink (`onnx.load` refuses external data with several links or a symlink).
 
-## 8. Not measured
+## 8. Input resize
 
-`pad72` on TensorRT (eager: head 1.5-3x slower, section 2).
+SAM3 was trained on antialiased resizing; plain bilinear drops source pixels when a large frame shrinks. 250 SA-1B images (2250 x 1500) at 672, before the frame, against 1008: bilinear lost 25.1%, area 24.5%, antialiased 24.3% (95% of the last minus bilinear [-1.2, -0.2]), cgF1 46.97 / 47.15 / 47.63, invented unchanged; at 1008 no gain. deepstream-ovd uses `scaling-filter=3` (GPU-Super). COCO cannot show this: its images are smaller than the input.
+
+## 9. Open
+
+A changing number of classes without a re-export: a TensorRT `If` with static branches K = 1, 2, 4 on a toy DETR head costs what separate engines cost (k = 1 / 2 / 4: 5.1 / 7.7 / 14.6 ms) with one shared input; the head's weights are partly duplicated (35.6 vs 19.7 MB). Not tried on SAM3.

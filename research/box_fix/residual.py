@@ -11,12 +11,12 @@ Run spec  <imgsz>[s|lb|p]:<variant>  (s = stock SAM3: set_fix(False), ViT and de
           imgsz, grid 72), boxes normalised to the content). Stock grids go first in a run list.
   ship            fix = true as shipped
   nobox           the box patches off (stock RPB grid, no size patch), ViT fixes kept
-  nosize          the 71/72 grid alone (no size patch)
+  nosize          the patch-centre grid alone (71/72 before 2026-12-22) (no size patch)
   e<a>d<b>        the ViT features (fpn2) resampled to an a x a grid for the DETR encoder, its output resampled to b x b for the decoder (n = native
                   grid); box patches as shipped at whatever grid the decoder sees
   s<g>            the size mis-stated as the stock decoder sees it at grid g (fix.SIZE_GRID = 72 x grid / g): at 1008, s30 mimics the size error of 420
   rpbc            fix.RPB_CELLS: the RPB deltas in cells / 72 (x grid / 72)
-  gstock          the stock RPB grid i/H instead of the 71/72 grid (size patch kept)
+  gstock          the stock RPB grid i/H instead of the patch-centre grid (size patch kept)
   qxy             fix.BOX_XY_CELLS: the query box centre also in cells / 72 (x, y x grid / 72)
   k72, k72e       key sine positions in the 72 frame ((i+1)/72, the grid in the top-left of a 72 x 72 frame): decoder only / also the DETR encoder
   crop            (p only) the ViT features cropped to the content cells before the DETR encoder, which and the decoder run at the content grid
@@ -42,7 +42,7 @@ from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
 
 CLASSES = ["person", "car", "dog", "cup"]
-STOCK_COORDS, FIX_COORDS = fix._stock_get_coords, fix._get_coords_denom_fix
+STOCK_COORDS, FIX_COORDS = fix._stock_get_coords, fix._get_coords_centre
 
 ap = argparse.ArgumentParser()
 ap.add_argument("runs", nargs="+")

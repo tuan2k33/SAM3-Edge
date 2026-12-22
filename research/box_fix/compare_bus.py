@@ -1,4 +1,4 @@
-"""bus.jpg, 'person' + 'bus': before (original decoder) / shipped (71/72 grid) / 71/72 + sineq (research) / reference, one image per imgsz.
+"""bus.jpg, 'person' + 'bus': before (original decoder) / grid patch of fix.py / grid + sineq (research) / reference, one image per imgsz.
 
 bus.jpg has no ground-truth labels: the reference (blue) is the shipped model at 1008, the resolution it was trained at
 (on COCO it matches GT to ~1% in box size, see research/NOTES.md section 2). Eager fp16, one wrapper per imgsz.
@@ -76,7 +76,7 @@ for S in args.sizes:
     vis = img.copy()
     cv2.rectangle(vis, (0, 0), (330, 138), (255, 255, 255), -1)
     for i, (t, col) in enumerate([(f"SAM3 imgsz={S} bus+person", (0, 0, 0)), ("before (original decoder)", (0, 0, 255)),
-                                  ("shipped (71/72 grid)", (0, 140, 255)), ("71/72 + sineq (research)", (0, 170, 0)), ("reference (1008)", (255, 0, 0))]):
+                                  ("grid patch", (0, 140, 255)), ("grid + sineq (research)", (0, 170, 0)), ("reference (1008)", (255, 0, 0))]):
         cv2.putText(vis, t, (8, 22 + 26 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.6, col, 2)
     draw(vis, ref, (255, 0, 0), 4); draw(vis, before, (0, 0, 255), 2); draw(vis, grid, (0, 140, 255), 2); draw(vis, after, (0, 170, 0), 2)
     cv2.imwrite(os.path.join(HERE, f"sam3_bus_before_after_ref_{S}.jpg"), vis)

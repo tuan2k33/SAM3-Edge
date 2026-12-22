@@ -1,7 +1,7 @@
 """Baked shell engines: build an engine whose class text (text_features, text_mask) stays refittable, then write one engine per class set by refitting
 those two weights instead of building (export.py runs both in a child process, so the builder does not share the 7 GB with torch).
 
-    python refit.py build  <baked sam3.onnx> <shell.engine> --batch 1 2 4 [--trt-args "--memPoolSize=workspace:1536 --builderOptimizationLevel=3"]
+    python refit.py build  <baked sam3.onnx> <shell.engine> --batch 1 2 4 --hw 672 672 [--trt-args "--memPoolSize=workspace:1536 --builderOptimizationLevel=3"]
     python refit.py refit  <shell.engine> <out sam3.engine> <text.npz>     (text_features [N,32,256], text_mask [N,32])
 build exits with 2 when --trt-args has a flag it does not translate (export.py then builds with trtexec)."""
 import argparse, os, shlex, sys, time

@@ -15,7 +15,7 @@ import export as E, fix
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
 
-STOCK_COORDS, FIX_COORDS = fix._stock_get_coords, fix._get_coords_denom_fix
+STOCK_COORDS, FIX_COORDS = fix._stock_get_coords, fix._get_coords_centre
 
 ap = argparse.ArgumentParser()
 ap.add_argument("runs", nargs="+")
