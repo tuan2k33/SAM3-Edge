@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 SAM3 (facebook/sam3) -> ONNX -> TensorRT engine; every engine outputs detections AND masks. Everything comes from an export config
-(configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the two
-decoder box patches, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
+(configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the DETR kept in its
+72 x 72 frame up to 1008, the two decoder box patches beyond, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
 exports stock SAM3 for comparison (_stock folder). A non-empty prune list (attention:N, mlp:N; written by prune.py) leaves those ViT sub-blocks out
 (_pruned folder). The modes are the class modes of the engine contract (README: ovd/1 baked, ovd/2 text); every engine folder gets manifest.json, read by deepstream-ovd.
 
@@ -157,6 +157,7 @@ class _Decoder(nn.Module):
         self.detr_decoder        = sam3.detr_decoder
         self.dot_product_scoring = sam3.dot_product_scoring
         self.box_head            = sam3.detr_decoder.box_head
+        self.frame               = None
 
     @staticmethod
     def _inv_sigmoid(x, eps=1e-3):
@@ -169,7 +170,7 @@ class _Decoder(nn.Module):
         return torch.stack([cx - w/2, cy - h/2, cx + w/2, cy + h/2], dim=-1)
 
     def _decode(self, fpn_feat_2, fpn_pos_2, text_features, text_mask):
-        enc = self.detr_encoder(
+        enc = self.frame.encode(fpn_feat_2, text_features, text_mask) if self.frame else self.detr_encoder(
             vision_features   = [fpn_feat_2],
             text_features     = text_features,
             vision_pos_embeds = [fpn_pos_2],
@@ -186,6 +187,8 @@ class _Decoder(nn.Module):
         offsets     = self.box_head(last_hidden)
         ref_inv     = self._inv_sigmoid(dec.reference_boxes[-1:])
         last_boxes  = self._cxcywh_to_xyxy((ref_inv + offsets).sigmoid())
+        if self.frame:
+            last_boxes = self.frame.to_image(last_boxes)
         last_logits = self.dot_product_scoring(
             decoder_hidden_states = last_hidden,
             text_features         = enc.text_features,
@@ -227,6 +230,15 @@ class _Head(nn.Module):
         self.Hp, self.Wp = H // sam3.vision_encoder.backbone.config.patch_size, W // sam3.vision_encoder.backbone.config.patch_size
         self.register_buffer("scale", torch.tensor([W, H, W, H], dtype=torch.float32))
         self.register_buffer("first_token", torch.arange(CTX_LEN) == 0)
+        fix.clear_frame(sam3.detr_encoder, sam3.detr_decoder)
+        if fix.frame_needed(self.Hp, self.Wp):
+            with torch.no_grad():
+                full = _VisionEncoder(sam3, device, 1008).to(sam3.dtype)
+                grey, pos = full(torch.zeros(1, 3, 1008, 1008, device=device, dtype=sam3.dtype))
+            self.decoder.frame = fix.DetrFrame(sam3.detr_encoder, sam3.detr_decoder, grey, pos, self.Hp, self.Wp)
+            fix.apply_vit(sam3.vision_encoder.backbone, self.Hp, self.Wp, device)
+            del full, grey, pos
+            torch.cuda.empty_cache()
 
     def _prompt_cross_attn(self, enc_hidden, text_features, text_mask):
         normed = self.prompt_cross_attn_norm(enc_hidden)
