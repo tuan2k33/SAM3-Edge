@@ -9,7 +9,8 @@ exports stock SAM3 for comparison (_stock folder). A non-empty prune list (atten
   mode = baked   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
                    -> weight/sam3_{imgsz}_baked_{classes}/sam3.{onnx,engine}
   mode = text    K class slots (slots = K) filled at runtime through the OvdExternalText plugin (plugin/, ovd_set_text): the classes change without
-                   a re-export, a rebuild or a reload (contract ovd/2); the class column is slot + K * generation
+                   a re-export, a rebuild or a reload (contract ovd/2); the class column is slot + K * generation. A run costs the slots in use, rounded
+                   up to a power of two (or K), not K
                    -> weight/sam3_{imgsz}_text{K}/sam3.{onnx,engine} + libovd_text.so
                    text encoder, shared by every text engine and built once: weight/sam3_text_encoder/text_encoder.{onnx,engine}
 
@@ -308,40 +309,113 @@ class TemplateSam3Wrapper(nn.Module):
         return self.core(pixel_values, text_features.unsqueeze(0).expand(B, -1, -1, -1), text_mask.unsqueeze(0).expand(B, -1, -1))
 
 
-class _PluginText(torch.autograd.Function):
-    """ONNX node OvdExternalText (plugin/external_text.cpp): text_features [K,32,256] fp16 + text_mask [K,32] bool copied on every run from the buffer the
-    host fills with ovd_set_text, and gen [1] fp16, the generation of those features (ovd_text_version() % 8). Eager: zeros."""
+class SlotBranch(nn.Module):
+    """text: everything after the ViT for the first k of K class slots, padded to K slots (detections without the class column [B,K*200,5] + a zero column,
+    masks [B,K*200,36,36]); k = 0 gives only zeros. One If branch of merge_text."""
 
-    @staticmethod
-    def forward(ctx, anchor, K):
-        return anchor.new_zeros(K, CTX_LEN, 256), torch.zeros(K, CTX_LEN, dtype=torch.bool, device=anchor.device), anchor.new_zeros(1)
-
-    @staticmethod
-    def symbolic(g, anchor, K):
-        feat, mask, gen = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=0, plugin_version_s="2", plugin_namespace_s="", outputs=3)
-        feat.setType(anchor.type().with_sizes([K, CTX_LEN, 256]))
-        mask.setType(anchor.type().with_dtype(torch.bool).with_sizes([K, CTX_LEN]))
-        gen.setType(anchor.type().with_sizes([1]))
-        return feat, mask, gen
-
-
-class TextSam3Wrapper(nn.Module):
-    """text: Sam3Wrapper with the constants replaced by the OvdExternalText plugin, so the classes change at runtime without a rebuild. The class column
-    carries the generation tag: slot + K * gen (gen = ovd_text_version() % 8 of the features this run read), so the host names a detection from the
-    classes it was computed with."""
-
-    def __init__(self, sam3, imgsz, K):
+    def __init__(self, core, k):
         super().__init__()
-        self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=K)
-        self.K = K
-        self.register_buffer("anchor", torch.zeros(1))
+        self.core, self.k, self.K = core, k, core.K
 
-    def forward(self, pixel_values):
-        B = pixel_values.shape[0]
-        feat, mask, gen = _PluginText.apply(self.anchor, self.K)
-        tag = torch.cat([gen.new_zeros(5), gen * self.K])
-        det, masks = self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
-        return det + tag, masks
+    def forward(self, fpn2, fpn_pos, fpn0, fpn1, text_features, text_mask):
+        k, K = self.k, self.K
+        zero = fpn2[:, :1, :1, :1] * 0
+        if k == 0:
+            return zero[..., 0] + torch.zeros(1, K * Q, 6), zero + torch.zeros(1, K * Q, MASK_SIZE, MASK_SIZE)
+        rep = lambda t: torch.stack([t] * k, 1).reshape(-1, *t.shape[1:])
+        text = (text_features[:k][None] + zero).reshape(-1, CTX_LEN, 256)
+        mask = ((text_mask[:k].to(zero.dtype)[None] + zero[..., 0]) > 0.5).reshape(-1, CTX_LEN)
+        boxes_px, scores, masks = self.core.rows(rep(fpn2), rep(fpn_pos), rep(fpn0), rep(fpn1), text, mask)
+        det = torch.cat([boxes_px, scores.unsqueeze(-1)], dim=-1).reshape(-1, k * Q, 5)
+        masks = masks.reshape(-1, k * Q, MASK_SIZE, MASK_SIZE)
+        return F.pad(det, (0, 1, 0, (K - k) * Q)), F.pad(masks, (0, 0, 0, 0, 0, (K - k) * Q))
+
+
+def slot_sizes(K):
+    """The branch sizes of a K-slot text engine: the powers of two below K, and K."""
+    return [2 ** i for i in range(K.bit_length()) if 2 ** i < K] + [K]
+
+
+FPN = ["fpn2", "fpn_pos", "fpn0", "fpn1"]
+
+
+def merge_text(vit_path, head_paths, out, K):
+    """One graph from the FP16 pieces: the ViT once, the OvdExternalText node (plugin/external_text.cpp: text_features [K,32,256], text_mask [K,32] and the
+    generation, copied on every run from the buffer ovd_set_text fills), then one If per slot size, of which only the smallest that holds the slots in
+    use (read from text_mask) runs its head; the others give zeros and the results are added. The Ifs sit side by side: TensorRT 11.5 cannot build
+    nested ones with a dynamic batch. The head weights are stored once in the outer graph. The class column is slot + K * generation."""
+    import copy, hashlib
+    import numpy as np
+    import onnx
+    from onnx import TensorProto as T, helper, numpy_helper
+    model = onnx.load(vit_path)
+    g, sizes, shared = model.graph, slot_sizes(K), {}
+
+    def node(op, inputs, outputs, **attrs):
+        g.node.append(helper.make_node(op, inputs, outputs, name="text/" + outputs[0], **attrs))
+
+    def const(name, value):
+        g.initializer.append(numpy_helper.from_array(value, name))
+        return name
+
+    def head(k, tag):
+        sub, prefix = onnx.load(head_paths[k]).graph, f"{tag}/"
+        name = {**{n: n for n in FPN}, "text_features": "text_features", "text_mask": "text_mask", "": ""}
+        for w in sub.initializer:
+            key = (w.data_type, tuple(w.dims), hashlib.sha256(numpy_helper.to_array(w).tobytes()).digest())
+            if key not in shared:
+                shared[key] = f"head/{len(shared)}"
+                c = copy.deepcopy(w)
+                c.name = shared[key]
+                g.initializer.append(c)
+            name[w.name] = shared[key]
+        nodes = []
+        for nd in sub.node:
+            for o in nd.output:
+                name.setdefault(o, prefix + o)
+            nd.input[:], nd.output[:], nd.name = [name[x] for x in nd.input], [name[x] for x in nd.output], prefix + nd.name
+            nodes.append(nd)
+        outs = [helper.make_tensor_value_info(name[o.name], T.FLOAT16, [None, K * Q, *d]) for o, d in zip(sub.output, ([6], [MASK_SIZE, MASK_SIZE]))]
+        return helper.make_graph(nodes, tag, [], outs)
+
+    node("OvdExternalText", [const("text_anchor", np.zeros(1, np.float16))], ["text_features", "text_mask", "text_gen"], domain="ovd", k=K, dynamic=0,
+         plugin_version="2", plugin_namespace="")
+    node("Cast", ["text_mask"], ["mask_int"], to=T.INT32)
+    end, axis = const("slot_end", np.array([K])), const("slot_axis", np.array([0]))
+    for k in sizes[:-1]:
+        node("Slice", ["mask_int", const(f"slot_{k}", np.array([k])), end, axis], [f"rest_{k}"])
+        node("ReduceMax", [f"rest_{k}"], [f"rest_max_{k}"], keepdims=0)
+        node("Cast", [f"rest_max_{k}"], [f"over_{k}"], to=T.BOOL)
+        node("Not", [f"over_{k}"], [f"upto_{k}"])
+    if len(sizes) == 1:
+        only = head(K, f"slots{K}")
+        g.node.extend(only.node)
+        det, masks = (o.name for o in only.output)
+    else:
+        for i, k in enumerate(sizes):
+            cond = f"upto_{k}" if i == 0 else f"over_{sizes[i - 1]}"
+            if 0 < i < len(sizes) - 1:
+                node("And", [cond, f"upto_{k}"], [f"use_{k}"])
+                cond = f"use_{k}"
+            node("If", [cond], [f"det_{k}", f"masks_{k}"], then_branch=head(k, f"slots{k}"), else_branch=head(0, f"skip{k}"))
+        det, masks = f"det_{sizes[0]}", f"masks_{sizes[0]}"
+        for k in sizes[1:]:
+            node("Add", [det, f"det_{k}"], [f"det_upto_{k}"])
+            node("Add", [masks, f"masks_{k}"], [f"masks_upto_{k}"])
+            det, masks = f"det_upto_{k}", f"masks_upto_{k}"
+    column = np.zeros((1, 1, 6), np.float16)
+    column[..., 5] = K
+    slots = np.zeros((1, K * Q, 6), np.float16)
+    slots[0, :, 5] = np.arange(K).repeat(Q)
+    node("Mul", ["text_gen", const("gen_column", column)], ["gen_offset"])
+    node("Add", [const("slot_column", slots), "gen_offset"], ["class_column"])
+    node("Add", [det, "class_column"], ["detections"])
+    node("Identity", [masks], ["masks"])
+    del g.output[:], g.value_info[:]
+    g.output.extend(helper.make_tensor_value_info(n, T.FLOAT16, ["batch", K * Q, *d]) for n, d in (("detections", [6]), ("masks", [MASK_SIZE, MASK_SIZE])))
+    model.opset_import.append(helper.make_opsetid("ovd", 1))
+    onnx.save(model, out)
+    print(f"[Merge] {out}: branches for {sizes} slots  ({os.path.getsize(out) / 1e6:.0f} MB)")
 
 
 class TextEncoderWrapper(nn.Module):
@@ -599,21 +673,31 @@ def export_text(args):
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     model, processor = load(args)
     export_encoder(args, model, processor)
-    K = args.slots
-    wrapper = TextSam3Wrapper(model, args.imgsz, K).to(args.device).eval()
-    dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
+    K, S = args.slots, args.imgsz
+    core = DynamicVisionDecoderWrapper(model, args.device, S, K=K).to(args.device).eval()
+    image = torch.randn(1, 3, S, S, device=args.device)
+    text = (torch.randn(K, CTX_LEN, 256, device=args.device), torch.ones(K, CTX_LEN, dtype=torch.bool, device=args.device))
     with torch.no_grad():
-        detections, masks = wrapper(dummy)
-    print(f"[Check] detections {tuple(detections.shape)} expect [1,{K * Q},6]; masks {tuple(masks.shape)}")
-    export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
-                {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
-    del wrapper, model, detections, masks
+        feats = core.vision_enc(image)
+    batch = {n: {0: "batch"} for n in ["pixel_values", *FPN, "detections", "masks"]}
+    part = lambda name: os.path.join(out_dir, f"part_{name}.onnx")
+    sizes = slot_sizes(K)
+    parts = {k: part(f"slots{k}") for k in ([0] if len(sizes) > 1 else []) + sizes}
+    for k, path in parts.items():
+        export_onnx(SlotBranch(core, k).eval(), (*feats, *text), path, [*FPN, "text_features", "text_mask"], ["detections", "masks"], batch, args.opset)
+    export_onnx(core.vision_enc, image, part("vit"), ["pixel_values"], FPN, batch, args.opset)
+    del core, model, feats
     free_memory()
-    onnx_to_fp16(onnx_path, onnx_path)
+    for path in (part("vit"), *parts.values()):
+        onnx_to_fp16(path, path)
+        free_memory()
+    merge_text(part("vit"), parts, onnx_path, K)
+    for path in (part("vit"), *parts.values()):
+        os.remove(path)
     free_memory()
     config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
-        S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
+        mn, op, mx = args.min_batch, args.opt_batch, args.max_batch
         run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")},
                     shlex.split(args.trt_args) + [f"--staticPlugins={PLUGIN_LIB}"])
     import shutil
