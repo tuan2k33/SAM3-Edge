@@ -13,7 +13,7 @@ The modes are the class modes of the engine contract (below).
 | | `baked` | `text` |
 |---|---|---|
 | Classes | baked into the engine at export | free text, supplied at runtime through a TensorRT plugin |
-| How many | any number (cost grows with it) | up to K (`slots`); every inference pays for all K, used or not |
+| How many | any number (cost grows with it) | up to K (`slots`); an inference costs the classes in use, rounded up to 1, 2, 4, ... or K |
 | Changing the classes | another engine (re-export) | encode the new text and hand it to the plugin: no re-export, no rebuild, no reload |
 | Engine folder | `weight/sam3_{imgsz}_baked_{classes}/` | `weight/sam3_{imgsz}_text{K}/`, plus the shared `weight/sam3_text_encoder/` |
 
@@ -52,7 +52,7 @@ export.py configs/baked.txt   (once per class set)
   -> weight/sam3_{imgsz}_baked_{classes}/sam3.engine        pixel_values -> detections + masks
 ```
 
-**text.** A `baked` engine whose K class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. The engine writes the generation of the text it read into the class column (`slot + K x generation`), so an app names each detection from the classes it was computed with. Every inference runs all K slots, so build a few K and use the smallest that holds your classes. The text encoder that turns class names into features is built once into `weight/sam3_text_encoder/` and shared by every K. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build` before the export; the library is copied next to the engine.
+**text.** A `baked` engine whose K class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. The engine writes the generation of the text it read into the class column (`slot + K x generation`), so an app names each detection from the classes it was computed with. The engine holds a head for 1, 2, 4, ... and K classes and runs the smallest that fits the classes set (672, K = 4: 143 / 159 / 188 / 188 ms for 1 / 2 / 3 / 4 classes, one image), so one engine with a K large enough serves any smaller set. The text encoder that turns class names into features is built once into `weight/sam3_text_encoder/` and shared by every K. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build` before the export; the library is copied next to the engine.
 
 ```
 export.py configs/text.txt --set slots=K   (once per K)
@@ -100,7 +100,7 @@ SAM3-Edge/
 
 **2026-12**
 - Class modes `baked` and `text` (formerly `set-classes`, `open-text`); every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`).
-- `text` is a K-slot engine filled at runtime through a TensorRT plugin, with a shared text encoder.
+- `text` is a K-slot engine filled at runtime through a TensorRT plugin, with a shared text encoder; it runs only as many slots as the classes set need.
 - The DeepStream pipelines live in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - Export settings in `configs/<mode>.txt`; pruning per config with `prune.py`.
 - `fix = true` (default) runs the DETR in its trained 72 x 72 frame at any size up to 1008: 672 person AP@0.5 0.833 -> 0.863 at the same speed, and far fewer lost and invented boxes at 336 and 420. Re-export every engine that is not 1008.

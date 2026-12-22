@@ -216,7 +216,7 @@ Only the DETR encoder, decoder and mask head run per class slot; the ViT runs on
 |---|---|---|
 | `baked`: classes as constants, slots in the batch axis | shipped (`ovd/1`) | one engine per class set; re-export to change |
 | `text` split in three engines: ViT once per image, head per (image, class) row, text encoder | dropped (VRAM) | head 5.7 ms per row + 4 (R = 1 / 4 / 8: 10.0 / 23.4 / 46.0 ms); context ~48 MiB per `max_rows` row (8: 390 MiB); deepstream-ovd 2 cameras 45 fps with masks vs ~29 for the old one-engine text; class change 0.2 s known / 6.6 s new, no stall |
-| `text` (`ovd/2`): K plugin slots (plugin `OvdExternalText` v2, `ovd_set_text`), shared text encoder | shipped | a `baked` engine with live classes in stock `nvinfer`: same detections as baked on the same features (bit-identical against an engine from the same build; against a separate build IoU 0.99), same speed (b1 78.1 vs 77.8 ms, b2 141.7 vs 142.1); deepstream-ovd 13.6 vs 13.8 fps, switch ~0.5 s known / ~8 s new; empty slots still cost ~6 ms each. Generation tag: the class column is `slot + K x (version % 8)`, so labels follow the features each run read: 2 cameras, 61 changes 0.4 s apart that reorder the slots, no wrong label (per-camera counts as in a run without changes) |
+| `text` (`ovd/2`): K plugin slots (plugin `OvdExternalText` v2, `ovd_set_text`), shared text encoder | shipped | a `baked` engine with live classes in stock `nvinfer`: same detections as baked on the same features (bit-identical against an engine from the same build; against a separate build IoU 0.99), same speed (b1 78.1 vs 77.8 ms, b2 141.7 vs 142.1); deepstream-ovd 13.6 vs 13.8 fps, switch ~0.5 s known / ~8 s new; empty slots cost ~6 ms each until 2026-12-23, now see the slot branches below. Generation tag: the class column is `slot + K x (version % 8)`, so labels follow the features each run read: 2 cameras, 61 changes 0.4 s apart that reorder the slots, no wrong label (per-camera counts as in a run without changes) |
 | one-engine `text` with 5 fixed slots | dropped | ~100 ms at b1 whatever the use; a class change reloaded the 968 MB engine (11-15 s stall) |
 | data-dependent rows: compact slots (`nonzero`/`index_select`), plugin slots sliced to the k in use | dropped | compact: faster only at 1-2 slots, 8-13% slower than baked at 1 (host sync, no CUDA graph, DETR out of Myelin fusion); dynamic k does not build on TensorRT 11.5 ("Could not find any implementation for node {ForeignNode[...Sigmoid]}") |
 | fewer queries (200 per slot) | dropped | 100 / 50 / 25 keep ~83-90 / 68-82 / ~59% of detections, time unchanged |
@@ -231,6 +231,18 @@ Only the DETR encoder, decoder and mask head run per class slot; the ViT runs on
 | fused DETR encoder, decoder per class | 0.18 | 0.13 | 0.02 |
 | hand groups, 4 slots | | | 0.23 |
 | one prompt-free slot, queries classified by the names (80 classes) | | | 0.008 (80 slots: 0.384) |
+
+**Slot branches: a run costs the classes in use** (`export.merge_text`, 2026-12-23). One TensorRT `If` per slot size (powers of two below K, and K) after the shared ViT; the graph reads the slots in use from `text_mask` and runs the smallest head that holds them, so the plugin, the outputs and `ovd/2` are unchanged. 672, K = 4, through TensorRT (30 COCO images, `person car dog cup`):
+
+| slots in use | b1 | b4 | the K = 4 engine without branches (b1 / b4) |
+|---|---|---|---|
+| 1 | 143 ms | 550 ms | 176 / 698 ms (baked `person`: 141 / 550) |
+| 2 | 159 | 637 | same |
+| 3, 4 | 188 | 744 | 177 / 700 |
+
+- All slots in use cost ~6% more than without branches; engine file +40 MB, context memory 1952 vs 2172 MiB. (The engine without branches is the one before the DETR frame, which adds ~0.5%.)
+- Same detections: 131 / 131 `person` boxes against the baked engine (score delta at most 0.018), and every class keeps its count when others are switched on.
+- Nested `If`s with a dynamic batch do not build on TensorRT 11.5 (Myelin `proxy_value.cpp: producer is not shape_call`; a fixed batch builds). Side by side, each with a zero branch, and added: builds. The head weights are stored once in the outer graph.
 
 **Plugin slots vs the split** (deepstream-ovd, 672, 2 file cameras, interval 0, cam0 `person`, cam1 `car`, 45 s): split 7.59 fps total, VRAM 3.9 GB (of 4); plugin slots (K = 4, `max_batch` 4) 6.18 fps, 2.6 GB. Switch: known classes ~0.5 s for both, new ones ~6.5 / ~8 s. The plugin engine runs all K slots whatever is in use (here 2 of 4 empty, ~10 ms per empty slot and image), the split only the rows in use; the VRAM decided it.
 
@@ -289,6 +301,7 @@ TensorRT, 420 b1 (`--dumpProfile` scaled to the unprofiled median):
 - **Pruning** (`prune.py <config> --images DIR`): a ViT sub-block replaced by zero costs ~1.3% of the time each; ranked on your images against the unpruned model (no labels), it stops at the first block that loses or invents an object or drops the mean score by > 0.02. Result: ~6 sub-blocks, 6-8% faster, ≤ 0.01 AP50.
   - A fixed 16-block list (-20% time) cost person -0.03, car -0.06, chair -0.07, **dog -0.25 with 20 invented boxes**: which blocks can go depends on the classes; rank on 20+ images with the deployment's class mix.
   - At 700 pruning costs less (16 blocks: -0.009 vs -0.030 AP50 at 420). DETR blocks: no (cumulate, 18 of them save 1.2 ms of 84).
+  - **Mean instead of zero** for a cut block (the constant with the least squared error; mean output per channel over 64 other images), dropped 2026-12-23. 672, 150 crops 16:9, 4 classes, both ranked on 24 other images; AP / lost against the unpruned model (0.677): 6 blocks 0.676 / 2.7% vs zero 0.669 / 3.8%; 12: 0.663 / 4.7% vs 0.669 / 4.6%; 18: 0.649 / 8.3% vs 0.626 / 12.0%; 24: 0.581 / 16.1% vs 0.556 / 22.2%. It only helps where the model is already too damaged to ship; at 6-12 blocks the two are level, and so are single cuts (median disturbance 0.018 both). The mean is 25-60% of the output energy of most late blocks (94% in the last MLP), but the layers after it do not need it.
 - Worth trying: the ViT is the bill: a smaller imgsz, pruning, a distilled or INT8 ViT (INT8 is outside the FP16 rule: the user decides).
 
 ## 7. Export and precision
@@ -331,4 +344,4 @@ No threshold makes 336 or 420 match 1008: at 0.15 336 finds 81.0% with 856 boxes
 
 ## 9. Open
 
-A changing number of classes without a re-export: a TensorRT `If` with static branches K = 1, 2, 4 on a toy DETR head costs what separate engines cost (k = 1 / 2 / 4: 5.1 / 7.7 / 14.6 ms) with one shared input; the head's weights are partly duplicated (35.6 vs 19.7 MB). Not tried on SAM3.
+The slot count K of a `text` engine is still an export choice (a larger K costs only when used, plus one branch in the engine file); K = 8 is not measured.
