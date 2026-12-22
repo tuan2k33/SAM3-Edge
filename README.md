@@ -22,7 +22,7 @@ The modes are the class modes of the engine contract (below).
 ```bash
 pip install torch torchvision numpy opencv-python pillow transformers einops ftfy regex iopath onnx onnxconverter-common tensorrt   # in a venv; SAM3 ships inside transformers
 python3 export.py configs/baked.txt --set classes=truck,car   # -> weight/sam3_672_baked_truck_car/
-python3 export.py configs/text.txt --set slots=2              # -> weight/sam3_672_text2/  (once per K)
+python3 export.py configs/text.txt --set slots=4              # -> weight/sam3_672_text4/  (once)
 ```
 
 Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `slots`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.

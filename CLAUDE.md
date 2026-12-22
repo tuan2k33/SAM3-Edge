@@ -42,7 +42,7 @@ No automated suite. From the repo root:
 .venv/bin/python tools/bench.py --imgsz 672 --batch 1 2 4 --skip-decode                      # text encoder + baked_car_truck; without --skip-decode it needs an RTSP source; --engines A B times engines
 .venv/bin/python tools/compare.py engines 672:weight/<reference>/sam3.engine 672:weight/<changed>/sam3.engine [--n 300] [--boot 1000]   # per object, paired CI
 .venv/bin/python tools/vis.py weight/<reference>/sam3.engine weight/<changed>/sam3.engine --imgsz 672 --classes person --vis person --out output/<dir>
-.venv/bin/python tools/check_text.py weight/sam3_672_text2/sam3.engine --imgsz 672 --phase car,truck=weight/sam3_672_baked_car_truck/sam3.engine --text weight/sam3_672_text2   # text slots against baked
+.venv/bin/python tools/check_text.py weight/sam3_672_text4/sam3.engine --imgsz 672 --phase car,truck=weight/sam3_672_baked_car_truck/sam3.engine --text weight/sam3_672_text4   # text slots against baked
 ```
 - The tools default to `--imgsz 672` and do not read the engine's size: give the size for any other engine (`compare.py` takes it per engine as `1008:path`; they still accept `WxH` for old engines). COCO images are about 4:3: judge 16:9 video on the crops of `research/aspect/`.
 - Refactors of `export.py` or `fix.py`: the PyTorch forward of old and new code on the same weights must be bit-identical (old code from `git worktree add output/ref HEAD`, own process), then a rebuilt engine against the previous one with `tools/compare.py engines` (a plain rebuild moves boxes and scores slightly; a forward meant to be bit-identical must give identical AP).
