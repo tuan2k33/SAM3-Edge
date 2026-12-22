@@ -15,7 +15,7 @@ Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings 
 | Classes | one slot per class, N classes = N DETR passes | nothing training-free puts N classes in one slot (4) |
 | Prompt-free | official: empty `classes` = learned 8-token prompt `prompts/object.pt` | only training gives usable scores (5) |
 | Precision | FP16, strongly typed, `pixel_values` fp32 | (7) |
-| Input shape | square by default; `WxH` supported | accuracy follows the pixel count, not the aspect (1) |
+| Input shape | square by default; `WxH` supported, `1008x672` for fast 16:9 | rows of patches cap accuracy; a mild squeeze invents the fewest boxes; the model is not at fault (1) |
 | Masks | 36 x 36 output, parser bilinear over the box | at 672 as good as at 1008 for the same object (3) |
 | Live classes | `text` (`ovd/2`) = a baked engine with K plugin slots, a few K prebuilt (1, 2, 4), one shared text encoder | baked speed in stock `nvinfer`, 1.3 GB less VRAM than the three-engine split; the split paid only the rows in use but filled 3.9 GB of a 4 GB GPU (4) |
 | Baked export | refit of a cached shell engine | same detections, under a minute per class set (7) |
@@ -65,19 +65,23 @@ SAM3's ViT (patch 14) has 28 windowed layers (24 x 24 windows) and 4 global ones
 
 The lost objects are small: at 672 (fix) 48% of those under 32 px and 26% of 32-64 px at 1008, under 6% from 64 px; at 336 96% and 81%. 672 gives AP50 0.880 against 0.903 at 1008 (APs 0.347 vs 0.516) for ~2.3x less ViT time. At 1008 `fix = true` gives the stock detections exactly (every patch is the identity at 72).
 
-**Non-square input** (`aspect/`; `imgsz = WxH`, window from the short side, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops:
+**Non-square input** (`aspect/`; `imgsz = WxH`, window from the short side, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops (`aspect/aspect.csv`):
 
-| input | pixels | AP | AP50 | APs | IoU vs 1008 | lost |
+| input (grid across x down) | pixels | AP | APs | IoU vs 1008 | lost | invented |
 |---|---|---|---|---|---|---|
-| 1008 stock | 1.02 M | 0.676 | 0.877 | 0.480 | 1 | 0 |
-| 952 | 0.91 M | 0.667 | 0.872 | 0.460 | 0.926 | 9.4% |
-| 1176x672 | 0.79 M | 0.651 | 0.860 | 0.419 | 0.900 | 10.7% |
-| 1344x672 | 0.90 M | 0.648 | 0.864 | 0.415 | 0.886 | 10.0% |
-| 672 | 0.45 M | 0.588 | 0.826 | 0.267 | 0.866 | 21.5% |
-| 476 | 0.23 M | 0.453 | 0.687 | 0.063 | 0.820 | 44.8% |
-| 672x336 | 0.23 M | 0.454 | 0.666 | 0.060 | 0.833 | 45.5% |
+| 1008 stock (72 x 72) | 1.02 M | 0.676 | 0.480 | 1 | 0 | 0 |
+| 952 (68 x 68) | 0.91 M | 0.667 | 0.460 | 0.926 | 9.4% | 4.9% |
+| 1344x672 (96 x 48) | 0.90 M | 0.648 | 0.415 | 0.886 | 10.0% | 6.2% |
+| 1176x672 (84 x 48, the true 16:9) | 0.79 M | 0.651 | 0.419 | 0.900 | 10.7% | 5.7% |
+| 1008x672 (72 x 48) | 0.68 M | 0.644 | 0.380 | 0.917 | 11.1% | 4.1% |
+| 672 (48 x 48) | 0.45 M | 0.588 | 0.267 | 0.866 | 21.5% | 6.7% |
+| 476 / 672x336 | 0.23 M | 0.453 / 0.454 | 0.063 / 0.060 | 0.820 / 0.833 | 45% | 11% |
 
-Accuracy follows the pixel count, not the aspect: at the same pixels a square stretch is as good or better (952 vs 1344x672, 476 vs 672x336). Per-axis RoPE (`fix.ROPE_ASPECT = "axis"`, AP 0.650) and padding 16:9 to 2:1 (0.645) change nothing. TensorRT, person, batch 1 / 2: 672 138.6 / 258.0 ms, 1344x672 277.0 / 540.7 ms, 952 297.6 / 559.9 ms, 1008 318.9 / 625.6 ms. The non-square path stays supported (DeepStream `infer-dims=3;H;W` checked with 1344x672: boxes and masks in place), but it buys nothing over a square input of the same pixels: 952 is a little more accurate and 7% slower than 1344x672 (its 68-patch grid is not whole windows).
+- The rows of patches cap it: at 48 rows, 72 -> 84 -> 96 columns lift AP only to ~0.65 and APs to ~0.42; 952 gets past it with 68 rows. Extra columns buy almost nothing.
+- Invented boxes follow the object shape against training, not the grid: SAM3 saw images stretched to 1008 x 1008 (the processor resizes without keeping the aspect; most sources are 4:3, so objects squeezed to ~0.75 across). A 16:9 frame squeezed mildly (1008x672, 0.84) invents the fewest boxes of all (4.1%), the true aspect 5.7%, stretched across (1344x672, 1.125) 6.2%.
+- Nothing in the model is broken. The 4 global layers are not the cause: confining them to squares of the short side (the ViT then runs exactly as side-by-side square passes) is worse at 1344x672 (AP 0.635, invented 7.7%) and 1008x672 (0.634). Per-axis RoPE (`fix.ROPE_ASPECT = "axis"`, 0.650) and padding 16:9 to 2:1 (0.645) change nothing.
+- Two square passes (two 672 crops at the frame edges, boxes merged by NMS) are the worst: AP 0.458, APl 0.559, invented 21%: objects on the seam come out as halves. They lose the fewest objects (8.4%), having 400 queries on the frame against 200.
+- For 16:9 video: 952 or 1008 square for accuracy; 1008x672 for speed (25% fewer pixels than 952, eager 150 vs 209 s on the set, the fewest invented boxes, -0.02 AP, the loss in small objects); never 1344x672 (the pixels of 952, worse on every count). TensorRT, person, batch 1 / 2: 672 138.6 / 258.0 ms, 1344x672 277.0 / 540.7 ms, 952 297.6 / 559.9 ms, 1008 318.9 / 625.6 ms.
 
 Checks: the default forward is bit-identical to the eager research configs at 280, 420, 588, 700 (`window/engines/check_export5.log`); `fix = false` is bit-identical to the pre-2026-12 export.
 
