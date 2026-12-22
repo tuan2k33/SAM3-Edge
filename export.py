@@ -2,7 +2,7 @@
 """
 SAM3 (facebook/sam3) -> ONNX -> TensorRT engine; every engine outputs detections AND masks. Everything comes from an export config
 (configs/<mode>.txt, section [export]; --set key=value overrides a key). The imgsz != 1008 fixes (fix = true, the default: the DETR kept in its
-72 x 72 frame up to 1008, the two decoder box patches beyond, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
+72 x 72 frame up to 1008, the stretched ViT window and one RoPE position per patch; all in fix.py) hold for every mode; fix = false
 exports stock SAM3 for comparison (_stock folder). A non-empty prune list (attention:N, mlp:N; written by prune.py) leaves those ViT sub-blocks out
 (_pruned folder). The modes are the class modes of the engine contract (README: ovd/1 baked, ovd/2 text); every engine folder gets manifest.json, read by deepstream-ovd.
 
@@ -645,7 +645,7 @@ def main():
     fix.set_fix(args.fix)
     PRUNE_VIT = args.prune
     if not args.fix:
-        print("[Config] fix = false: stock SAM3 (no box patches, 24-patch windows padded, global RoPE squeezed into the trained span)")
+        print("[Config] fix = false: stock SAM3 (no DETR frame, 24-patch windows padded, global RoPE squeezed into the trained span)")
     {"baked": export_baked, "text": export_text}[args.mode](args)
 
 
