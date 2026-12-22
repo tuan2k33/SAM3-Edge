@@ -59,6 +59,7 @@ def read(path, sets=()):
             v -= v % PATCH
         sides.append(v)
     assert len(sides) in (1, 2), f"imgsz {raw['imgsz']!r}: S or WxH"
+    assert max(sides) <= 1008, f"imgsz {raw['imgsz']!r}: a side over 1008, the size SAM3 was trained at, is not supported"
     imgsz = sides[0] if len(sides) == 1 or sides[0] == sides[1] else tuple(sides)
     fix = raw["fix"].strip().lower()
     assert fix in ("true", "false"), f"fix must be true or false, not {raw['fix']!r}"
