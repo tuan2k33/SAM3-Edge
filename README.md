@@ -69,7 +69,7 @@ SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for 
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
-- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x672` has 25% fewer pixels than 952 for 0.02 less AP (small objects) and the fewest invented boxes. A wide input such as 1344x672 costs the pixels of 952 and is worse on every count: the rows of patches, not the columns, set the accuracy (NOTES section 1).
+- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x672` has 25% fewer pixels than 952 for 0.02 less AP (small objects) and the fewest invented boxes. A wide input such as 1344x672 costs the pixels of 952 and is worse on every count: the rows of patches, not the columns, set the accuracy. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning
