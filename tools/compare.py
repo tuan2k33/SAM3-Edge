@@ -1,6 +1,6 @@
 """Compare engines, or eager research runs, on COCO val2017.
 
-  engines  baked TensorRT engines on the same images, any imgsz: every engine's boxes are rescaled to a 420 x 420 frame (label widths and
+  engines  baked TensorRT engines on the same images, any imgsz (S or WxH): every engine's boxes are rescaled to a 420 x 420 frame (label widths and
            buckets in pixels of a 420 image). Against the ground truth (crowd regions ignored): recall and precision at --thr, AP@0.5, width/height
            error and IoU of the matched boxes, recall by label width. Against the first engine, box by box (same object = IoU >= 0.5): score change
            of the same object (mean, median, worst 10%, how many fall under --thr or are gone) and new boxes over --thr (a real object, a box the
@@ -9,7 +9,7 @@
   runs     the same paired bootstrap between research/window/patch_size.py results: a <run>.json with its <run>.rows.npz next to it, or the name of
            a run of 2026-12 (research/window/patch_size.csv, per-image rows in research/window/patch_size_rows.npz).
 
-    python tools/compare.py engines [420:]weight/<reference>/sam3.engine [588:]weight/<changed>/sam3.engine [--imgsz 420] [--n 300] [--thr 0.5] [--boot 1000]
+    python tools/compare.py engines [672:]weight/<reference>/sam3.engine [1008x672:]weight/<changed>/sam3.engine [--imgsz 672] [--n 300] [--thr 0.5] [--boot 1000]
     python tools/compare.py runs 448_p14_-_shipped_w32_raw_mask_gone_n1000 output/patch_size/<other>.json [--boot 1000]"""
 import argparse, csv, json, os, sys, zipfile
 from collections import defaultdict
@@ -164,7 +164,7 @@ def cmd_engines(a):
     specs = [e.split(":", 1) if ":" in e else (a.imgsz, e) for e in a.engines]
     res, tps = {}, {}
     for S, path in specs:
-        S = int(S); f = REF / S
+        W, H = trt_run.wh(S); f = np.array([REF / W, REF / H] * 2)
         raw = trt_run.run(path, S, loaders, a.classes)
         res[path] = {n: nms(np.concatenate([d[:, :4] * f, d[:, 4:]], 1)[d[:, 5].round() == SLOT]) for n, d in raw.items()}
     out = {}
@@ -199,7 +199,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("engines")
     e.add_argument("engines", nargs="+", help="[imgsz:]path; the first is the reference")
-    e.add_argument("--imgsz", type=int, default=420, help="for engines given without imgsz:")
+    e.add_argument("--imgsz", default="672", help="S or WxH, for engines given without imgsz:")
     e.add_argument("--n", type=int, default=300); e.add_argument("--thr", type=float, default=0.5)
     e.add_argument("--coco", default=os.path.join(ROOT, "test", "data", "coco"))
     e.add_argument("--json"); e.add_argument("--classes", nargs="+", default=["person"]); e.add_argument("--cls"); e.add_argument("--boot", type=int, default=0)

@@ -4,7 +4,7 @@ images, and a histogram of the score change of the same object per class.
 Panels: true positive green, false positive red, missed label yellow dashed, score on each box; in the changed panel, reference true positives that
 fell under the threshold are orange with old->new score.
 
-    python tools/vis.py weight/<reference>/sam3.engine weight/<changed>/sam3.engine --imgsz 420 --classes person [--vis person] [--n 1000] --out output/<dir>"""
+    python tools/vis.py weight/<reference>/sam3.engine weight/<changed>/sam3.engine --imgsz 672 --classes person [--vis person] [--n 1000] --out output/<dir>"""
 import argparse, json, os, sys, zipfile
 from collections import defaultdict
 
@@ -15,11 +15,11 @@ import trt_run
 
 ap = argparse.ArgumentParser()
 ap.add_argument("ref"); ap.add_argument("new")
-ap.add_argument("--imgsz", type=int, default=420); ap.add_argument("--classes", nargs="+", default=["person"]); ap.add_argument("--vis", nargs="+")
+ap.add_argument("--imgsz", default="672", help="S or WxH"); ap.add_argument("--classes", nargs="+", default=["person"]); ap.add_argument("--vis", nargs="+")
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--thr", type=float, default=0.5); ap.add_argument("--rows", type=int, default=8); ap.add_argument("--plain", type=int, default=2)
 ap.add_argument("--width", type=int, default=560); ap.add_argument("--coco", default=os.path.join(ROOT, "test", "data", "coco")); ap.add_argument("--out", required=True)
 a = ap.parse_args()
-T, S = a.thr, a.imgsz
+T, (W, H) = a.thr, trt_run.wh(a.imgsz)
 os.makedirs(a.out, exist_ok=True)
 
 ann = json.load(open(f"{a.coco}/instances_val2017.json"))
@@ -27,7 +27,7 @@ imgs = sorted(ann["images"], key=lambda i: i["id"])[:a.n]
 z = zipfile.ZipFile(f"{a.coco}/val2017.zip")
 read = lambda n: cv2.imdecode(np.frombuffer(z.read("val2017/" + n), np.uint8), cv2.IMREAD_COLOR)
 loaders = {im["file_name"]: (lambda n=im["file_name"]: read(n)) for im in imgs}
-raw = {k: trt_run.run(p, S, loaders) for k, p in (("ref", a.ref), ("new", a.new))}
+raw = {k: trt_run.run(p, a.imgsz, loaders) for k, p in (("ref", a.ref), ("new", a.new))}
 
 
 def nms(d, low=0.05):
@@ -72,7 +72,7 @@ for c in a.classes:
     per = []
     ch, under, under_real, gone, new_n, invented = [], 0, 0, 0, 0, 0
     for im in imgs:
-        name = im["file_name"]; f = np.array([im["width"] / S, im["height"] / S] * 2)
+        name = im["file_name"]; f = np.array([im["width"] / W, im["height"] / H] * 2)
         gts = [np.array([x["bbox"][0], x["bbox"][1], x["bbox"][0] + x["bbox"][2], x["bbox"][1] + x["bbox"][3]]) / f for x in by_img[im["id"]] if not x["iscrowd"]]
         d = {k: nms(raw[k][name][raw[k][name][:, 5].round() == slot]) for k in raw}
         tp = {k: match(d[k], gts) for k in d}

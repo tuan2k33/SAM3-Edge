@@ -1,46 +1,27 @@
 """Run an ovd/2 text folder (manifest.json: the shared text encoder and tokenizer encode `classes`, the plugin is fed them, then the K-slot engine runs; the
-detection class column is the index in `classes`), a baked engine, or an old single-engine text vision_decoder engine (its sibling text_encoder.engine encodes
-`classes` into the first slots, the rest stay empty), on images (RGB, resized straight to S x S, (x - 127.5) / 127.5, fp32 [1,3,S,S]) and compare boxes:
-run() -> {name: detections fp16 [N,6]}, iou()."""
+detection class column is the index in `classes`) or a baked engine, on images (RGB, resized straight to W x H, (x - 127.5) / 127.5, fp32 [1,3,H,W]) and compare boxes:
+run() -> {name: detections fp16 [N,6]}, iou(), wh(): a size S or WxH as (W, H)."""
 import json, os
 import cv2, numpy as np, tensorrt as trt, torch
 
 
-def encode_text(engine, classes, K):
-    import os
-    from transformers import Sam3Processor
-    tok = Sam3Processor.from_pretrained("facebook/sam3").tokenizer
-    enc = trt.Runtime(trt.Logger(trt.Logger.ERROR)).deserialize_cuda_engine(open(os.path.join(os.path.dirname(engine), "text_encoder.engine"), "rb").read())
-    ctx = enc.create_execution_context()
-    feats = torch.zeros(K, 32, 256, dtype=torch.float16, device="cuda")
-    mask = torch.zeros(K, 32, dtype=torch.bool, device="cuda")
-    for k, c in enumerate(classes):
-        t = tok(c, padding="max_length", max_length=32, return_tensors="pt")
-        ids, am = t["input_ids"].cuda(), t["attention_mask"].cuda()
-        f, m = torch.zeros(1, 32, 256, dtype=torch.float16, device="cuda"), torch.zeros(1, 32, dtype=torch.bool, device="cuda")
-        ctx.set_input_shape("input_ids", tuple(ids.shape)); ctx.set_input_shape("attention_mask", tuple(am.shape))
-        for n, x in (("input_ids", ids), ("attention_mask", am), ("text_features", f), ("text_mask", m)):
-            ctx.set_tensor_address(n, x.data_ptr())
-        ctx.execute_async_v3(torch.cuda.current_stream().cuda_stream); torch.cuda.synchronize()
-        feats[k], mask[k] = f[0], m[0]
-    return feats, mask
+def wh(size):
+    w, _, h = str(size).lower().partition("x")
+    return int(w), int(h or w)
 
 
-def run(engine, S, loaders, classes=("person",)):
+def run(engine, size, loaders, classes=("person",)):
     if os.path.isdir(engine):
-        return run_folder(engine, S, loaders, classes)
+        return run_folder(engine, size, loaders, classes)
+    W, H = wh(size)
     eng = trt.Runtime(trt.Logger(trt.Logger.ERROR)).deserialize_cuda_engine(open(engine, "rb").read())
     ctx = eng.create_execution_context()
-    ctx.set_input_shape("pixel_values", (1, 3, S, S))
+    ctx.set_input_shape("pixel_values", (1, 3, H, W))
     outs = [n for n in (eng.get_tensor_name(i) for i in range(eng.num_io_tensors)) if eng.get_tensor_mode(n) == trt.TensorIOMode.OUTPUT]
     in_dt = torch.float16 if eng.get_tensor_dtype("pixel_values") == trt.float16 else torch.float32
-    text = encode_text(engine, classes, eng.get_tensor_shape("text_mask")[1]) if "text_mask" in [eng.get_tensor_name(i) for i in range(eng.num_io_tensors)] else None
-    if text:
-        ctx.set_input_shape("text_features", (1,) + tuple(text[0].shape)); ctx.set_input_shape("text_mask", (1,) + tuple(text[1].shape))
-        ctx.set_tensor_address("text_features", text[0].data_ptr()); ctx.set_tensor_address("text_mask", text[1].data_ptr())
     res = {}
     for name, load in loaders.items():
-        x = (cv2.cvtColor(cv2.resize(load(), (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
+        x = (cv2.cvtColor(cv2.resize(load(), (W, H)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
         inp = torch.from_numpy(x).permute(2, 0, 1)[None].to(in_dt).contiguous().cuda()
         bufs = {n: torch.zeros(tuple(ctx.get_tensor_shape(n)), dtype=torch.float16, device="cuda") for n in outs}
         ctx.set_tensor_address("pixel_values", inp.data_ptr())
@@ -79,7 +60,8 @@ class Engine:
         return bufs
 
 
-def run_folder(folder, S, loaders, classes):
+def run_folder(folder, size, loaders, classes):
+    W, H = wh(size)
     import ctypes
     from transformers import AutoTokenizer
     m = json.load(open(os.path.join(folder, "manifest.json")))
@@ -101,7 +83,7 @@ def run_folder(folder, S, loaders, classes):
     eng = Engine(os.path.join(folder, m["engine"]))
     res = {}
     for name, load in loaders.items():
-        x = (cv2.cvtColor(cv2.resize(load(), (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
+        x = (cv2.cvtColor(cv2.resize(load(), (W, H)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
         o = eng(**{m["input"]["name"]: torch.from_numpy(x).permute(2, 0, 1)[None].contiguous()})
         d = o[m["outputs"]["detections"]][0].float().cpu().numpy()[:P * 200].copy()
         d[:, 5] -= gen * g["stride"]

@@ -7,7 +7,7 @@ Measure per-stage throughput:
 
 A text engine runs like (3) with K slots; time it with --engines and --plugin (deepstream-ovd: run_baked.py, run_text.py).
 
-Usage (from the repo root): python3 tools/bench.py [--imgsz 420] [--batch 1 2 4]
+Usage (from the repo root): python3 tools/bench.py [--imgsz 672] [--batch 1 2 4]
 
 --plugin LIB [--k N]: load the OvdExternalText plugin (and set N classes) for text engines.
 --engines A B ...: only time these engines instead, at every --batch, --rounds times, each run started once the GPU is under --cool C
@@ -116,7 +116,7 @@ def bench_cool(engines, batches, rounds, cool):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--imgsz", type=int, default=420)
+    ap.add_argument("--imgsz", default="672", help="S or WxH")
     ap.add_argument("--batch", type=int, nargs="+", default=[1, 2, 4])
     ap.add_argument("--rtsp", default="rtsp://localhost:8554/cam0")
     ap.add_argument("--skip-decode", action="store_true")

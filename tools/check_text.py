@@ -66,9 +66,10 @@ def images(n, coco):
     return out
 
 
-def pixels(img, S):
+def pixels(img, size):
     import cv2
-    x = (cv2.cvtColor(cv2.resize(img, (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
+    from trt_run import wh
+    x = (cv2.cvtColor(cv2.resize(img, wh(size)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
     return torch.from_numpy(x).permute(2, 0, 1)[None].contiguous().cuda()
 
 
@@ -97,7 +98,7 @@ def main():
     p.add_argument("--phase", action="append", required=True, metavar="CLASSES=BAKED_ENGINE")
     p.add_argument("--text", default="torch", help="torch, or an ovd/2 text folder whose manifest names the text encoder")
     p.add_argument("--n", type=int, default=50)
-    p.add_argument("--imgsz", type=int, default=420)
+    p.add_argument("--imgsz", default="672", help="S or WxH")
     p.add_argument("--thr", type=float, default=0.3)
     p.add_argument("--coco", default=os.path.join(ROOT, "test", "data", "coco"))
     a = p.parse_args()
