@@ -8,7 +8,6 @@
 
 ## Next
 - Optional: retrain `prompts/object.pt` on the new decoder (prompt-free AP50 0.608 -> 0.583, accepted by the user for now).
-- Contract: `input.width`/`height` were added to `ovd/1` as optional fields without a bump; bump or keep (user).
 - SA-Co/Gold: the 6 MetaCLIP subsets (images from Roboflow, needs a `ROBOFLOW_API_KEY` in secrets); prompt-free and masks on the same set. Runner: `research/saco/run.py`.
 
 ## Stuck
