@@ -318,6 +318,17 @@ A letterbox costs the full ViT time for fewer patches on the image. Keeping the 
 
 **What a small input loses** (672 against stock 1008, same set, size = sqrt(area) as a share of the frame; 3% = 43 px at 1080p): lost 53% under 3%, 22% at 3-6%, 18% at 6-12%, 2% above. Of the 168 lost, the 1008 score is 0.58 at the median and 0.8 or more for 1%; 68% are still there at 0.3-0.5; 53% lie in COCO crowd regions, 14% match a label. COCO labels found at 1008 / 672: under 3% 45 / 37%, 3-6% 82 / 74%, 6-12% 83 / 83%, above 96 / 97%.
 
+**Score threshold against 1008 at 0.5** (same set; chosen and scored on the same 150 images, a starting point for a pipeline setting, not part of `fix`). The threshold that gives about as many boxes without a COCO label outside crowds as 1008 (155), and the COCO labels found there (1008: 84.4%):
+
+| | 336 | 420 | 672 | 1008x560 | 952 |
+|---|---|---|---|---|---|
+| threshold | ~0.37 | 0.40 | 0.425 | ~0.44 | 0.475 |
+| labels found | ~72% | 77.7% | 84.2% | ~85% | 84.9% |
+| labels found / boxes without a label at 0.5 | 67.9% / 82 | 75.1% / 96 | 82.4% / 122 | 83.1% / 123 | 83.9% / 142 |
+| median score change, size under 3 / 3-6 / 6-12 / over 12% | -0.37 / -0.33 / -0.22 / -0.07 | -0.31 / -0.18 / -0.11 / -0.05 | -0.12 / -0.05 / -0.04 / -0.02 | -0.10 / -0.05 / -0.02 / -0.02 | -0.05 / -0.02 / -0.01 / 0.00 |
+
+No threshold makes 336 or 420 match 1008: at 0.15 336 finds 81.0% with 856 boxes without a label.
+
 ## 9. Open
 
 A changing number of classes without a re-export: a TensorRT `If` with static branches K = 1, 2, 4 on a toy DETR head costs what separate engines cost (k = 1 / 2 / 4: 5.1 / 7.7 / 14.6 ms) with one shared input; the head's weights are partly duplicated (35.6 vs 19.7 MB). Not tried on SAM3.
