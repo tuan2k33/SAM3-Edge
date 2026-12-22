@@ -2,7 +2,7 @@
 
 Real-time open-vocabulary detection and instance segmentation with [SAM3](https://github.com/facebookresearch/sam3) on TensorRT, for edge GPUs and multi-camera video.
 
-`export.py` turns SAM3 into TensorRT engines (FP16, any input size `S` or `WxH`, each side trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
+`export.py` turns SAM3 into TensorRT engines (FP16, any input size `S` or `WxH` up to 1008, each side trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
 
 **Tested on:** TensorRT 11.5, CUDA 13, Python 3.14, RTX 3050 Ti 4 GB, WSL2.
 
@@ -69,7 +69,8 @@ SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for 
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
-- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). Keep both sides at 1008 or less: a longer side does not fit the frame the DETR was trained in, and its boxes come out the wrong size. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
+- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). A side over 1008 is refused: it does not fit the frame the DETR was trained in. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
+- **Resize by stretching**, not by letterboxing, into a square input: SAM3 was trained on stretched images, and a 16:9 frame padded into 672 x 672 uses 27 of the 48 rows of patches (AP 0.656 against 0.676, same runtime).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning

@@ -303,6 +303,21 @@ TensorRT, 420 b1 (`--dumpProfile` scaled to the unprofiled median):
 
 SAM3 was trained on antialiased resizing; plain bilinear drops source pixels when a large frame shrinks. 250 SA-1B images (2250 x 1500) at 672, before the frame, against 1008: bilinear lost 25.1%, area 24.5%, antialiased 24.3% (95% of the last minus bilinear [-1.2, -0.2]), cgF1 46.97 / 47.15 / 47.63, invented unchanged; at 1008 no gain. deepstream-ovd uses `scaling-filter=3` (GPU-Super). COCO cannot show this: its images are smaller than the input.
 
+**Stretch or letterbox** (2026-12-22; 150 images, 16:9 crops; lost and invented against stock 1008 on the stretched image, which favours stretching, AP on COCO labels does not):
+
+| | image inside the input | AP | APs | lost | invented |
+|---|---|---|---|---|---|
+| **672 stretched** | 672x672 | 0.676 | 0.438 | 16.2% | 5.7% |
+| 672, squeezed to 4:3 then padded | 672x504 | 0.676 | 0.400 | 18.6% | 5.6% |
+| 672 letterbox, grey / black | 672x378 | 0.656 / 0.663 | 0.375 / 0.382 | 22.2 / 21.1% | 5.0 / 4.4% |
+| 1008 stretched | 1008x1008 | 0.706 | 0.510 | | |
+| 1008 letterbox, grey | 1008x567 | 0.692 | 0.476 | 8.9% | 6.5% |
+| 1008x560 input, no padding in the ViT | 1008x560 | 0.682 | 0.423 | 12.5% | 4.0% |
+
+A letterbox costs the full ViT time for fewer patches on the image. Keeping the aspect pays only as a non-square input.
+
+**What a small input loses** (672 against stock 1008, same set, size = sqrt(area) as a share of the frame; 3% = 43 px at 1080p): lost 53% under 3%, 22% at 3-6%, 18% at 6-12%, 2% above. Of the 168 lost, the 1008 score is 0.58 at the median and 0.8 or more for 1%; 68% are still there at 0.3-0.5; 53% lie in COCO crowd regions, 14% match a label. COCO labels found at 1008 / 672: under 3% 45 / 37%, 3-6% 82 / 74%, 6-12% 83 / 83%, above 96 / 97%.
+
 ## 9. Open
 
 A changing number of classes without a re-export: a TensorRT `If` with static branches K = 1, 2, 4 on a toy DETR head costs what separate engines cost (k = 1 / 2 / 4: 5.1 / 7.7 / 14.6 ms) with one shared input; the head's weights are partly duplicated (35.6 vs 19.7 MB). Not tried on SAM3.
