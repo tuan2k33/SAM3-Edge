@@ -2,7 +2,7 @@
 
 Real-time open-vocabulary detection and instance segmentation with [SAM3](https://github.com/facebookresearch/sam3) on TensorRT, for edge GPUs and multi-camera video.
 
-`export.py` turns SAM3 into TensorRT engines (FP16, any input size `S` or `WxH` up to 1008, each side trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
+`export.py` turns SAM3 into TensorRT engines (FP16, any square input size up to 1008, trimmed to a multiple of 14), each with a `manifest.json` that follows the engine contract (`ovd/1` for `baked`, `ovd/2` for `text`).
 
 **Tested on:** TensorRT 11.5, CUDA 13, Python 3.14, RTX 3050 Ti 4 GB, WSL2.
 
@@ -35,7 +35,7 @@ The first `baked` export for a given size and class count traces the model into 
 
 An engine folder holds the TensorRT engine(s) and `manifest.json`. What SAM3-Edge writes:
 
-- **Input** `pixel_values`, fp32 `[B,3,H,W]`, RGB, resized straight to W x H (no letterbox), `(pixel - 127.5) / 127.5`; W and H are multiples of 14 (manifest `input.width`, `input.height`, plus `size` when square).
+- **Input** `pixel_values`, fp32 `[B,3,S,S]`, RGB, resized straight to S x S (no letterbox), `(pixel - 127.5) / 127.5`; S is a multiple of 14 (manifest `input.size`, also written as `width` and `height`).
 - **Outputs** `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
 - **`baked`**: `sam3.engine`, N = classes x 200, the class names in `manifest.json` `classes.labels`.
 - **`text`** (`ovd/2`): `sam3.engine`, N = K x 200, the plugin `libovd_text.so` next to it (`ovd_set_text` fills the K slots, the `class` column is `slot + K x generation`), and the shared text encoder `../sam3_text_encoder/text_encoder.engine` (tokenizer `facebook/sam3`, `input_ids` + `attention_mask` -> `text_features` + `text_mask`). The canonical definition is in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
@@ -69,8 +69,7 @@ SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for 
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
-- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). A side over 1008 is refused: it does not fit the frame the DETR was trained in. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
-- **Resize by stretching**, not by letterboxing, into a square input: SAM3 was trained on stretched images, and a 16:9 frame padded into 672 x 672 uses 27 of the 48 rows of patches (AP 0.656 against 0.676, same runtime).
+- **Square only, at most 1008**: any frame is stretched into the square, not letterboxed, because SAM3 was trained on stretched images, and a 16:9 frame padded into 672 x 672 uses 27 of the 48 rows of patches (AP 0.656 against 0.676, same runtime).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning
@@ -105,7 +104,7 @@ SAM3-Edge/
 - The DeepStream pipelines live in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - Export settings in `configs/<mode>.txt`; pruning per config with `prune.py`.
 - `fix = true` (default) runs the DETR in its trained 72 x 72 frame at any size up to 1008: 672 person AP@0.5 0.833 -> 0.863 at the same speed, and far fewer lost and invented boxes at 336 and 420. Re-export every engine that is not 1008.
-- Non-square inputs get a ViT window per axis (896x504: 7% faster).
+- Inputs are square and at most 1008; a frame of any shape is stretched into them.
 - `fix = true` also stretches the ViT window; at 1008 it gives stock SAM3's detections exactly.
 - The mask head runs stock SAM3's prompt cross-attention.
 - Default imgsz 672; recommended 336 / 672 / 1008.

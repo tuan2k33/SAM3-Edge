@@ -11,11 +11,11 @@ Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings 
 | Reference | fixes are judged against the stock 1008 model's own detections; COCO labels only describe the 1008 model (AP 0.706, AP50 0.903) | SAM3 is a general model, the goal is its 1008 behaviour at a smaller size (2) |
 | imgsz | default 672; recommended 336 / 672 / 1008 | whole 24-patch windows: the ViT runs as trained (1) |
 | ViT | windowed layers positions 0..w-1; global layers `interp` (step 24/H) | the damage is the number of layers with a wrong step; `interp` is stock at 1008 (1) |
-| Boxes | up to 1008: the DETR runs in its trained 72 x 72 frame, the cells around the image as a few averaged grey tokens; a side over 1008: the stock DETR, boxes off in size, not recommended | the DETR reads sizes in cells of a 72 frame; +0.02-0.03 AP for +0.5% time at 672 (2) |
+| Boxes | up to 1008: the DETR runs in its trained 72 x 72 frame, the cells around the image as a few averaged grey tokens; over 1008 is refused | the DETR reads sizes in cells of a 72 frame; +0.02-0.03 AP for +0.5% time at 672 (2) |
 | Classes | one slot per class, N classes = N DETR passes | nothing training-free puts N classes in one slot (4) |
 | Prompt-free | official: empty `classes` = learned 8-token prompt `prompts/object.pt` | only training gives usable scores (5) |
 | Precision | FP16, strongly typed, `pixel_values` fp32 | (7) |
-| Input shape | square by default; `WxH` supported, `1008x560` for fast 16:9 | rows of patches cap accuracy; a mild squeeze invents the fewest boxes; the model is not at fault (1) |
+| Input shape | square, at most 1008, any frame stretched into it | as trained; a letterbox wastes patches (8); a non-square input saves time at best (1), dropped 2026-12-22 for one simple path |
 | Masks | 36 x 36 output, parser bilinear over the box | at 672 as good as at 1008 for the same object (3) |
 | Live classes | `text` (`ovd/2`) = a baked engine with K plugin slots, a few K prebuilt (1, 2, 4), one shared text encoder | baked speed in stock `nvinfer`, 1.3 GB less VRAM than the three-engine split; the split paid only the rows in use but filled 3.9 GB of a 4 GB GPU (4) |
 | Baked export | refit of a cached shell engine | same detections, under a minute per class set (7) |
@@ -65,7 +65,7 @@ SAM3's ViT (patch 14) has 28 windowed layers (24 x 24 windows) and 4 global ones
 
 The lost objects are small: at 672 (fix) 48% of those under 32 px and 26% of 32-64 px at 1008, under 6% from 64 px; at 336 96% and 81%. 672 gives AP50 0.880 against 0.903 at 1008 (APs 0.347 vs 0.516) for ~2.3x less ViT time. At 1008 `fix = true` gives the stock detections exactly (every patch is the identity at 72).
 
-**Non-square input** (`aspect/`; `imgsz = WxH`, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops (`aspect/aspect.csv`):
+**Non-square input** (removed 2026-12-22, the user's call: square only; last commit with it `c803309`. `aspect/`; `imgsz = WxH`, RoPE step 24/min(Hp, Wp) on both axes). 300 COCO images cropped to a 16:9 centre band, person/car/dog/cup, against stock 1008 square on the same crops (`aspect/aspect.csv`):
 
 | input (grid across x down) | pixels | AP | APs | IoU vs 1008 | lost | invented |
 |---|---|---|---|---|---|---|
@@ -79,7 +79,7 @@ The lost objects are small: at 672 (fix) 48% of those under 32 px and 26% of 32-
 
 - The rows of patches cap it: at 48 rows, 72 -> 84 -> 96 columns lift AP only to ~0.65 and APs to ~0.42; 952 gets past it with 68 rows. Extra columns buy almost nothing.
 - Invented boxes follow the object shape against training, not the grid: SAM3 saw images stretched to 1008 x 1008 (the processor resizes without keeping the aspect; most sources are 4:3, so objects squeezed to ~0.75 across). A 16:9 frame squeezed mildly (1008x672, 0.84) invents the fewest boxes of all (4.1%), the true aspect 5.7%, stretched across (1344x672, 1.125) 6.2%.
-- Nothing in the model is broken. The 4 global layers are not the cause: confining them to squares of the short side (the ViT then runs exactly as side-by-side square passes) is worse at 1344x672 (AP 0.635, invented 7.7%) and 1008x672 (0.634). Per-axis RoPE (`fix.ROPE_ASPECT = "axis"`, 0.650) and padding 16:9 to 2:1 (0.645) change nothing.
+- Nothing in the model is broken. The 4 global layers are not the cause: confining them to squares of the short side (the ViT then runs exactly as side-by-side square passes) is worse at 1344x672 (AP 0.635, invented 7.7%) and 1008x672 (0.634). Per-axis RoPE (0.650) and padding 16:9 to 2:1 (0.645) change nothing.
 - Two square passes (two 672 crops at the frame edges, boxes merged by NMS) are the worst: AP 0.458, APl 0.559, invented 21%: objects on the seam come out as halves. They lose the fewest objects (8.4%), having 400 queries on the frame against 200.
 - At 0.23 M pixels 672x336 (48 x 24, whole trained windows) is the better pick over 476 (34 x 34, stretched windows): AP 0.454 vs 0.453, IoU to 1008 0.833 vs 0.820, invented 10.8 vs 11.5%, same time; but 24 rows lose 45% of the objects (APs 0.06), so only for large, near objects.
 - **A window per axis** (2026-12-22; the table above used one square window from the short side, which zero-pads the long side: 12-17% empty tokens at 896x504, 1120x630, 1176x672, 1274x714, 1344x756; 0-4% now). Window h x w = `resolve_window` of each axis, positions 0..h-1 and 0..w-1. A speed fix: 896x504 154.8 -> 143.4 ms (TensorRT b1), accuracy that of the stock padded 24-window (896x504 AP 0.645 vs 0.649, lost 21.8 vs 20.4%, invented 5.8 vs 5.9%). 420, 672, 1008, 1008x672 and 1344x672 are bit-identical to before.
