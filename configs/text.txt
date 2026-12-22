@@ -1,14 +1,13 @@
 [export]
 mode = text
 imgsz = 672
+slots = 4
 fix = true
 checkpoint = facebook/sam3
 opset = 17
 device = cpu
 min_batch = 1
-opt_batch = 4
+opt_batch = 2
 max_batch = 4
-max_rows = 8
-opt_rows = 4
 trt_args =
 prune =

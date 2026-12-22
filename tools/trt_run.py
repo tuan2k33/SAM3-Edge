@@ -1,5 +1,7 @@
-"""Run an ovd/2 text folder (manifest.json: its text encoder and tokenizer encode `classes`, then vit.engine and head.engine, one row per class; the detection class column
-is the index in `classes`), a baked engine, or an old single-engine text vision_decoder engine (its sibling text_encoder.engine encodes `classes` into the first slots, the rest stay empty), on images (RGB, resized straight to S x S, (x - 127.5) / 127.5, fp32 [1,3,S,S]) and compare boxes: run() -> {name: detections fp16 [N,6]}, iou()."""
+"""Run an ovd/2 text folder (manifest.json: the shared text encoder and tokenizer encode `classes`, the plugin is fed them, then the K-slot engine runs; the
+detection class column is the index in `classes`), a baked engine, or an old single-engine text vision_decoder engine (its sibling text_encoder.engine encodes
+`classes` into the first slots, the rest stay empty), on images (RGB, resized straight to S x S, (x - 127.5) / 127.5, fp32 [1,3,S,S]) and compare boxes:
+run() -> {name: detections fp16 [N,6]}, iou()."""
 import json, os
 import cv2, numpy as np, tensorrt as trt, torch
 
@@ -78,24 +80,30 @@ class Engine:
 
 
 def run_folder(folder, S, loaders, classes):
+    import ctypes
     from transformers import AutoTokenizer
     m = json.load(open(os.path.join(folder, "manifest.json")))
     assert m["contract"] == "ovd/2" and m["classes"]["mode"] == "text", "only ovd/2 text folders"
-    c = m["classes"]; te = c["text_encoder"]; h = m["head"]
-    P = len(classes)
-    assert 1 <= P <= h["max_rows"], f"{P} classes, the head has {h['max_rows']} rows"
+    c = m["classes"]; te = c["text_encoder"]
+    P, K = len(classes), c["slots"]
+    assert 1 <= P <= K, f"{P} classes, the engine has {K} slots"
+    lib = ctypes.CDLL(os.path.join(folder, c["plugin"]), mode=ctypes.RTLD_GLOBAL)
+    lib.ovd_set_text.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    lib.ovd_text_version.restype = ctypes.c_ulonglong
     tok = AutoTokenizer.from_pretrained(te["tokenizer"])
     t = tok(list(classes), padding="max_length", max_length=c["max_len"], truncation=True, return_tensors="pt")
-    enc = Engine(os.path.join(folder, te["engine"]))(**{te["inputs"]["ids"]: t["input_ids"], te["inputs"]["mask"]: t["attention_mask"]})
-    feats, mask = enc[te["outputs"]["features"]], enc[te["outputs"]["mask"]]
-    vit, head = Engine(os.path.join(folder, m["backbone"]["engine"])), Engine(os.path.join(folder, h["engine"]))
+    enc = Engine(os.path.normpath(os.path.join(folder, te["engine"])))(**{te["inputs"]["ids"]: t["input_ids"], te["inputs"]["mask"]: t["attention_mask"]})
+    feats, mask = enc[te["outputs"]["features"]].contiguous(), enc[te["outputs"]["mask"]].contiguous()
+    torch.cuda.synchronize()
+    assert lib.ovd_set_text(feats.data_ptr(), mask.data_ptr(), P) == 0
+    g = c["generation"]
+    gen = lib.ovd_text_version() % g["mod"]
+    eng = Engine(os.path.join(folder, m["engine"]))
     res = {}
     for name, load in loaders.items():
         x = (cv2.cvtColor(cv2.resize(load(), (S, S)), cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 127.5
-        f = vit(**{m["input"]["name"]: torch.from_numpy(x).permute(2, 0, 1)[None].contiguous()})
-        rows = {k: f[v].expand(P, *f[v].shape[1:]) for k, v in h["inputs"].items()}
-        o = head(**rows, **{h["classes"]["features"]: feats, h["classes"]["mask"]: mask})
-        d = o[h["outputs"]["detections"]][:, :, :6].float().cpu().numpy().copy()
-        d[:, :, 5] = np.arange(P)[:, None]
-        res[name] = d.reshape(-1, 6)
+        o = eng(**{m["input"]["name"]: torch.from_numpy(x).permute(2, 0, 1)[None].contiguous()})
+        d = o[m["outputs"]["detections"]][0].float().cpu().numpy()[:P * 200].copy()
+        d[:, 5] -= gen * g["stride"]
+        res[name] = d
     return res

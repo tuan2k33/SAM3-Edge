@@ -2,16 +2,14 @@
 """
 Measure per-stage throughput:
   1. decode fps   : NVDEC via nvurisrcbin, counting buffers/sec before nvinfer (real pipeline)
-  2. text encode  : weight/sam3_{imgsz}_text/text_encoder.engine, text mode
-  3. vision decode: weight/sam3_{imgsz}_text/vision_decoder.engine, text mode
-  4. baked engine : weight/sam3_{imgsz}_baked_car_truck/sam3.engine (vision+decoder combined), baked mode
+  2. text encode  : weight/sam3_text_encoder/text_encoder.engine (text mode, runs only when the classes change)
+  3. baked engine : weight/sam3_{imgsz}_baked_car_truck/sam3.engine
 
-A pipeline on a baked engine runs only (4): the classes are constants, no text encoder runs. On a text engine
-pair, (3) runs on every inferred frame and (2) only when the classes change (deepstream-ovd: run_baked.py, run_text.py).
+A text engine runs like (3) with K slots; time it with --engines and --plugin (deepstream-ovd: run_baked.py, run_text.py).
 
 Usage (from the repo root): python3 tools/bench.py [--imgsz 420] [--batch 1 2 4]
 
---plugin LIB [--k N]: load the OvdExternalText plugin (and set N classes) for external-text engines.
+--plugin LIB [--k N]: load the OvdExternalText plugin (and set N classes) for text engines.
 --engines A B ...: only time these engines instead, at every --batch, --rounds times, each run started once the GPU is under --cool C
 (this laptop throttles above ~75 C; timings right after builds are wrong).
 """
@@ -125,7 +123,7 @@ def main():
     ap.add_argument("--engines", nargs="+")
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--cool", type=float, default=62)
-    ap.add_argument("--plugin", help="OvdExternalText library (plugin/) for engines with external text; --k: classes set in it before timing")
+    ap.add_argument("--plugin", help="OvdExternalText library (plugin/) for text engines; --k: classes set in it before timing")
     ap.add_argument("--k", type=int, default=0)
     args = ap.parse_args()
     if args.plugin:
@@ -151,24 +149,16 @@ def main():
         except Exception as e:
             print(f"  ERROR: {e}  (needs a running RTSP source -- fake-stream one with mediamtx + ffmpeg)")
 
-    print(f"\n{'='*70}\n2) TEXT ENCODER (weight/sam3_{args.imgsz}_text/text_encoder.engine) -- text mode\n{'='*70}")
+    print(f"\n{'='*70}\n2) TEXT ENCODER (weight/sam3_text_encoder/text_encoder.engine) -- text mode\n{'='*70}")
     for b in args.batch:
         try:
-            ms, ms_per, fps = bench_engine(f"weight/sam3_{args.imgsz}_text/text_encoder.engine", b)
+            ms, ms_per, fps = bench_engine("weight/sam3_text_encoder/text_encoder.engine", b)
             print(f"  batch={b:<3d} {ms:8.3f} ms/batch  {ms_per:7.3f} ms/prompt  {fps:8.1f} prompt/s")
         except Exception as e:
             print(f"  batch={b}: ERROR {e}")
 
-    print(f"\n{'='*70}\n3) VIT BACKBONE (weight/sam3_{args.imgsz}_text/vit.engine) -- text mode (the head: tools/bench_head.py)\n{'='*70}")
-    for b in args.batch:
-        try:
-            ms, ms_per, fps = bench_engine(f"weight/sam3_{args.imgsz}_text/vit.engine", b)
-            print(f"  batch={b:<3d} {ms:8.3f} ms/batch  {ms_per:7.3f} ms/img  {fps:8.1f} img/s")
-        except Exception as e:
-            print(f"  batch={b}: ERROR {e}")
-
     baked = f"weight/sam3_{args.imgsz}_baked_car_truck/sam3.engine"
-    print(f"\n{'='*70}\n4) BAKED ENGINE ({baked}) -- baked mode\n{'='*70}")
+    print(f"\n{'='*70}\n3) BAKED ENGINE ({baked}) -- baked mode\n{'='*70}")
     for b in args.batch:
         try:
             ms, ms_per, fps = bench_engine(baked, b)

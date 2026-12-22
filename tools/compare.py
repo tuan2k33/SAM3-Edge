@@ -4,7 +4,7 @@
            buckets in pixels of a 420 image). Against the ground truth (crowd regions ignored): recall and precision at --thr, AP@0.5, width/height
            error and IoU of the matched boxes, recall by label width. Against the first engine, box by box (same object = IoU >= 0.5): score change
            of the same object (mean, median, worst 10%, how many fall under --thr or are gone) and new boxes over --thr (a real object, a box the
-           reference had with a lower score, or an invented one). An ovd/2 text folder (weight/sam3_420_text) runs with its text encoder on --classes (up to its max_rows). --classes: the engines' baked class list, --cls: the one to evaluate (default the
+           reference had with a lower score, or an invented one). An ovd/2 text folder (weight/sam3_672_text4) runs with its text encoder on --classes (up to its slots). --classes: the engines' baked class list, --cls: the one to evaluate (default the
            first). --boot B: paired bootstrap over images, 95% interval of the AP@0.5 difference of each engine minus the first.
   runs     the same paired bootstrap between research/window/patch_size.py results: a <run>.json with its <run>.rows.npz next to it, or the name of
            a run of 2026-12 (research/window/patch_size.csv, per-image rows in research/window/patch_size_rows.npz).

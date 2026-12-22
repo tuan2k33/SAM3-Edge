@@ -1,10 +1,10 @@
-"""Check a baked engine with external text (classes = external:K[:dynamic], plugin/) against baked engines: the plugin is fed the text features of a class list,
+"""Check a text engine (mode = text, K plugin slots, plugin/) against baked engines: the plugin is fed the text features of a class list,
 the engine runs on COCO val2017 images, and its detections are compared slot by slot with a baked engine of the same classes. Several --phase entries run
 one after the other in the same execution context (a live class change). Features come from the PyTorch text encoder (as export.py bakes them, --text torch)
-or from an ovd/2 text_encoder.engine (--text weight/sam3_420_text, the runtime path).
+or from the shared text_encoder.engine the text folder's manifest names (--text weight/sam3_672_text4, the runtime path).
 
-    python tools/check_external.py weight/sam3_420_baked_external4/sam3.engine \
-        --phase person,car,truck,bus=weight/sam3_420_baked_person_car_truck_bus/sam3.engine --phase car,truck=weight/sam3_420_baked_car_truck/sam3.engine"""
+    python tools/check_text.py weight/sam3_672_text4/sam3.engine --imgsz 672 \
+        --phase person,car=weight/sam3_672_baked_person_car/sam3.engine --phase car,truck=weight/sam3_672_baked_car_truck/sam3.engine"""
 import argparse, ctypes, json, os, sys, time, zipfile
 
 import numpy as np
@@ -95,7 +95,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("engine")
     p.add_argument("--phase", action="append", required=True, metavar="CLASSES=BAKED_ENGINE")
-    p.add_argument("--text", default="torch", help="torch, or an ovd/2 text folder whose text_encoder.engine encodes the classes")
+    p.add_argument("--text", default="torch", help="torch, or an ovd/2 text folder whose manifest names the text encoder")
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--imgsz", type=int, default=420)
     p.add_argument("--thr", type=float, default=0.3)

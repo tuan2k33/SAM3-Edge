@@ -8,13 +8,12 @@ exports stock SAM3 for comparison (_stock folder). A non-empty prune list (atten
 
   mode = baked   classes baked into the graph (classes = a, b, c): pixel_values -> detections + masks
                    -> weight/sam3_{imgsz}_baked_{classes}/sam3.{onnx,engine}
-  mode = text    the classes are a runtime input, no re-export to change them; the model is split in three engines (contract ovd/2)
-                   -> weight/sam3_{imgsz}_text/{vit,head,text_encoder}.{onnx,engine}
-                   vit.engine: pixel_values -> fpn0, fpn1, fpn2 (once per image); head.engine: fpn0-2 + text_features + text_mask per row ->
-                   detections [R,200,6] + masks [R,200,36,36] (a row = one image x one class, R <= max_rows, class column 0: the host sets it);
-                   text_encoder.engine: input_ids + attention_mask -> text_features + text_mask (run when the classes change)
+  mode = text    K class slots (slots = K) filled at runtime through the OvdExternalText plugin (plugin/, ovd_set_text): the classes change without
+                   a re-export, a rebuild or a reload (contract ovd/2); the class column is slot + K * generation
+                   -> weight/sam3_{imgsz}_text{K}/sam3.{onnx,engine} + libovd_text.so
+                   text encoder, shared by every text engine and built once: weight/sam3_text_encoder/text_encoder.{onnx,engine}
 
-baked: pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [B,N*200,6] = x1 y1 x2 y2 score cls_id (cls_id = class index), masks [B,N*200,36,36]
+pixel_values fp32. Outputs (fp16, pixels of the S x S input): detections [B,N*200,6] = x1 y1 x2 y2 score cls_id (cls_id = class index), masks [B,N*200,36,36]
 probabilities. The row of query q of class k is k*200 + q.
 
 Usage:
@@ -278,29 +277,6 @@ class DynamicVisionDecoderWrapper(_Head):
         return det.flatten(1, 2), masks
 
 
-class BackboneWrapper(_VisionEncoderFull):
-    """split, engine vit.engine: pixel_values [B,3,S,S] -> fpn0 [B,256,4Hp,4Hp], fpn1 [B,256,2Hp,2Hp], fpn2 [B,256,Hp,Hp]."""
-
-    def forward(self, pixel_values):
-        fpn2, _, fpn0, fpn1 = super().forward(pixel_values)
-        return fpn0, fpn1, fpn2
-
-
-class HeadWrapper(_Head):
-    """split, engine head.engine: fpn0/fpn1/fpn2 [R,...] + text_features [R,32,256] + text_mask [R,32] -> detections [R,200,6] (class column 0, the host
-    sets it from the row) + masks [R,200,36,36]. fpn_pos is a constant."""
-
-    def __init__(self, sam3, device, imgsz):
-        super().__init__(sam3, device, imgsz)
-        npf = sam3.vision_encoder.neck.config.fpn_hidden_size // 2
-        self.register_buffer("fpn_pos_2", _sine_pos_enc(1, self.Hp, self.Wp, torch.device(device), torch.float32, npf))
-
-    def forward(self, fpn0, fpn1, fpn2, text_features, text_mask):
-        boxes_px, scores, masks = self.rows(fpn2, self.fpn_pos_2.expand(fpn2.shape[0], -1, -1, -1), fpn0, fpn1, text_features, text_mask)
-        det = torch.cat([boxes_px, scores.unsqueeze(-1), torch.zeros_like(scores).unsqueeze(-1)], dim=-1)
-        return det, masks
-
-
 class Sam3Wrapper(nn.Module):
     """baked: the text features of the N classes are ONNX constants, so the engine takes only the image: pixel_values -> detections, masks."""
 
@@ -327,60 +303,40 @@ class TemplateSam3Wrapper(nn.Module):
         return self.core(pixel_values, text_features.unsqueeze(0).expand(B, -1, -1, -1), text_mask.unsqueeze(0).expand(B, -1, -1))
 
 
-class _ExternalText(torch.autograd.Function):
+class _PluginText(torch.autograd.Function):
     """ONNX node OvdExternalText (plugin/external_text.cpp): text_features [K,32,256] fp16 + text_mask [K,32] bool copied on every run from the buffer the
-    host fills with ovd_set_text, and gen [1] fp16, the generation of those features (ovd_text_version() % 8); dynamic adds a size tensor before gen and gives
-    k rows (k set at runtime, at most K). Eager: zeros."""
+    host fills with ovd_set_text, and gen [1] fp16, the generation of those features (ovd_text_version() % 8). Eager: zeros."""
 
     @staticmethod
-    def forward(ctx, anchor, K, dynamic):
+    def forward(ctx, anchor, K):
         return anchor.new_zeros(K, CTX_LEN, 256), torch.zeros(K, CTX_LEN, dtype=torch.bool, device=anchor.device), anchor.new_zeros(1)
 
     @staticmethod
-    def symbolic(g, anchor, K, dynamic):
-        outs = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=int(dynamic), plugin_version_s="2", plugin_namespace_s="", outputs=4 if dynamic else 3)
-        feat, mask, gen = outs[0], outs[1], outs[-1]
-        rows = None if dynamic else K
-        feat.setType(anchor.type().with_sizes([rows, CTX_LEN, 256]))
-        mask.setType(anchor.type().with_dtype(torch.bool).with_sizes([rows, CTX_LEN]))
+    def symbolic(g, anchor, K):
+        feat, mask, gen = g.op("ovd::OvdExternalText", anchor, k_i=K, dynamic_i=0, plugin_version_s="2", plugin_namespace_s="", outputs=3)
+        feat.setType(anchor.type().with_sizes([K, CTX_LEN, 256]))
+        mask.setType(anchor.type().with_dtype(torch.bool).with_sizes([K, CTX_LEN]))
         gen.setType(anchor.type().with_sizes([1]))
         return feat, mask, gen
 
 
-class ExternalSam3Wrapper(nn.Module):
-    """baked with external text (classes = external:K[:dynamic]): Sam3Wrapper with the constants replaced by the OvdExternalText plugin, so the classes change
-    at runtime without a rebuild. The class column carries the generation tag: slot + K * gen (gen = ovd_text_version() % 8 of the features this run read),
-    so the host names a detection from the classes it was computed with. dynamic: the DETR runs B*k rows for the k classes set, the outputs are padded back
-    to K slots (zero scores)."""
+class TextSam3Wrapper(nn.Module):
+    """text: Sam3Wrapper with the constants replaced by the OvdExternalText plugin, so the classes change at runtime without a rebuild. The class column
+    carries the generation tag: slot + K * gen (gen = ovd_text_version() % 8 of the features this run read), so the host names a detection from the
+    classes it was computed with."""
 
-    def __init__(self, sam3, imgsz, K, dynamic):
+    def __init__(self, sam3, imgsz, K):
         super().__init__()
-        self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=None if dynamic else K)
-        self.K, self.dynamic = K, dynamic
+        self.core = DynamicVisionDecoderWrapper(sam3, str(next(sam3.parameters()).device), imgsz, K=K)
+        self.K = K
         self.register_buffer("anchor", torch.zeros(1))
-        self.register_buffer("cls_ids", torch.arange(K, dtype=torch.float32))
 
     def forward(self, pixel_values):
         B = pixel_values.shape[0]
-        feat, mask, gen = _ExternalText.apply(self.anchor, self.K, self.dynamic)
+        feat, mask, gen = _PluginText.apply(self.anchor, self.K)
         tag = torch.cat([gen.new_zeros(5), gen * self.K])
-        if not self.dynamic:
-            det, masks = self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
-            return det + tag, masks
-        k = feat.shape[0]
-        c = self.core
-        rep = lambda t: t.unsqueeze(1).expand(-1, k, *t.shape[1:]).flatten(0, 1)
-        fpn2, fpn_pos, fpn0, fpn1 = c.vision_enc(pixel_values)
-        tf = feat.unsqueeze(0).expand(B, -1, -1, -1).flatten(0, 1)
-        tm = mask.unsqueeze(0).expand(B, -1, -1).flatten(0, 1)
-        boxes_px, scores, masks = c.rows(rep(fpn2), rep(fpn_pos), rep(fpn0), rep(fpn1), tf, tm)
-        boxes_px, scores = boxes_px.unflatten(0, (B, k)), scores.unflatten(0, (B, k))
-        cls_id = self.cls_ids[:k].to(scores.dtype).view(1, -1, 1).expand_as(scores)
-        det = torch.cat([boxes_px, scores.unsqueeze(-1), cls_id.unsqueeze(-1)], dim=-1)
-        pad = self.K - k
-        det = F.pad(det, (0, 0, 0, 0, 0, pad)) + tag
-        masks = F.pad(masks.unflatten(0, (B, k)), (0, 0, 0, 0, 0, 0, 0, pad))
-        return det.flatten(1, 2), masks.flatten(1, 2)
+        det, masks = self.core(pixel_values, feat.unsqueeze(0).expand(B, -1, -1, -1), mask.unsqueeze(0).expand(B, -1, -1))
+        return det + tag, masks
 
 
 class TextEncoderWrapper(nn.Module):
@@ -567,61 +523,40 @@ def export_baked(args):
     os.makedirs(out_dir, exist_ok=True)
     onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     model, processor = load(args)
-    ext = config.external(args.classes)
-    if ext:
-        wrapper = ExternalSam3Wrapper(model, args.imgsz, *ext).to(args.device).eval()
-        dummy = torch.randn(1, 3, *hw(args.imgsz), device=args.device)
+    text_embeds, attn_masks = encode_concepts(model, processor, args.classes)
+    n = len(args.classes)
+    tdir = os.path.join(BAKED_CACHE, template_key(args, n))
+    template = os.path.join(tdir, "sam3.onnx")
+    if os.path.exists(template):
+        print(f"[Template] reuse {template}")
+        del model
+    else:
+        os.makedirs(tdir, exist_ok=True)
+        wrapper = TemplateSam3Wrapper(model, n, args.imgsz).to(args.device).eval()
+        dummy = (torch.randn(1, 3, *hw(args.imgsz), device=args.device), text_embeds, attn_masks > 0)
         with torch.no_grad():
-            detections, masks = wrapper(dummy)
-        print(f"[Check] detections {tuple(detections.shape)} expect [1,{ext[0] * Q},6]; masks {tuple(masks.shape)}")
-        export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
+            detections, masks = wrapper(*dummy)
+        print(f"[Check] detections {tuple(detections.shape)} expect [1,{n * Q},6]; masks {tuple(masks.shape)}; "
+              f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
+        tmp = os.path.join(tdir, "sam3.tmp.onnx")
+        export_onnx(wrapper, dummy, tmp, ["pixel_values", "text_features", "text_mask"], ["detections", "masks"],
                     {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
         del wrapper, model, detections, masks
         free_memory()
-        onnx_to_fp16(onnx_path, onnx_path)
-    else:
-        text_embeds, attn_masks = encode_concepts(model, processor, args.classes)
-        n = len(args.classes)
-        tdir = os.path.join(BAKED_CACHE, template_key(args, n))
-        template = os.path.join(tdir, "sam3.onnx")
-        if os.path.exists(template):
-            print(f"[Template] reuse {template}")
-            del model
-        else:
-            os.makedirs(tdir, exist_ok=True)
-            wrapper = TemplateSam3Wrapper(model, n, args.imgsz).to(args.device).eval()
-            dummy = (torch.randn(1, 3, *hw(args.imgsz), device=args.device), text_embeds, attn_masks > 0)
-            with torch.no_grad():
-                detections, masks = wrapper(*dummy)
-            print(f"[Check] detections {tuple(detections.shape)} expect [1,{n * Q},6]; masks {tuple(masks.shape)}; "
-                  f"scores [{detections[0, :, 4].min():.3f}, {detections[0, :, 4].max():.3f}]; masks [{masks.min():.3f}, {masks.max():.3f}]")
-            tmp = os.path.join(tdir, "sam3.tmp.onnx")
-            export_onnx(wrapper, dummy, tmp, ["pixel_values", "text_features", "text_mask"], ["detections", "masks"],
-                        {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
-            del wrapper, model, detections, masks
-            free_memory()
-            onnx_to_fp16(tmp, tmp)
-            os.replace(tmp, template)
-        free_memory()
-        text_features, text_mask = text_embeds.float().cpu().numpy(), (attn_masks > 0).cpu().numpy()
-        shell = os.path.join(tdir, f"shell_{shell_key(args)}.engine")
-        job = start_refit(shell, engine_path, tdir, text_features, text_mask) if not args.skip_trt and os.path.exists(shell) else None
-        bake_text(template, onnx_path, text_features, text_mask)
+        onnx_to_fp16(tmp, tmp)
+        os.replace(tmp, template)
+    free_memory()
+    text_features, text_mask = text_embeds.float().cpu().numpy(), (attn_masks > 0).cpu().numpy()
+    shell = os.path.join(tdir, f"shell_{shell_key(args)}.engine")
+    job = start_refit(shell, engine_path, tdir, text_features, text_mask) if not args.skip_trt and os.path.exists(shell) else None
+    bake_text(template, onnx_path, text_features, text_mask)
     free_memory()
 
     config.write_manifest(args.cfg, out_dir)
-    if not args.skip_trt and not ext and job:
+    if not args.skip_trt and job:
         finish_refit(job)
-    elif not args.skip_trt and not ext:
-        build_baked(args, onnx_path, engine_path, tdir, text_features, text_mask)
     elif not args.skip_trt:
-        (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
-        extra = shlex.split(args.trt_args) + ([f"--staticPlugins={PLUGIN_LIB}"] if ext else [])
-        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")}, extra)
-    if ext:
-        import shutil
-        shutil.copyfile(PLUGIN_LIB, os.path.join(out_dir, "libovd_text.so"))
-        print(f"[Plugin] {os.path.join(out_dir, 'libovd_text.so')}")
+        build_baked(args, onnx_path, engine_path, tdir, text_features, text_mask)
 
 
 def export_text_encoder(model, processor, args, out_dir):
@@ -637,55 +572,48 @@ def export_text_encoder(model, processor, args, out_dir):
     return text_wrapper, text_onnx, text_features, text_mask
 
 
-def build_text_encoder(args, text_onnx, extra):
-    B = args.max_batch
-    run_trtexec(text_onnx, text_onnx.replace(".onnx", ".engine"),
-                {"input_ids": ("1x32", f"{B}x32", f"{B}x32"), "attention_mask": ("1x32", f"{B}x32", f"{B}x32")}, extra)
+def export_encoder(args, model, processor):
+    out_dir = config.encoder_dir()
+    engine = os.path.join(out_dir, "text_encoder.engine")
+    if os.path.exists(engine):
+        print(f"[Encoder] reuse {engine}")
+        return
+    os.makedirs(out_dir, exist_ok=True)
+    _, text_onnx, _, _ = export_text_encoder(model, processor, args, out_dir)
+    free_memory()
+    onnx_to_fp16(text_onnx, text_onnx)
+    if not args.skip_trt:
+        B = config.ENCODER_BATCH
+        run_trtexec(text_onnx, engine, {"input_ids": ("1x32", f"{B}x32", f"{B}x32"), "attention_mask": ("1x32", f"{B}x32", f"{B}x32")},
+                    shlex.split(args.trt_args))
 
 
 def export_text(args):
     out_dir = args.output_dir or config.engine_dir(args.cfg)
     os.makedirs(out_dir, exist_ok=True)
+    onnx_path, engine_path = os.path.join(out_dir, "sam3.onnx"), os.path.join(out_dir, "sam3.engine")
     model, processor = load(args)
-    S, R = args.imgsz, args.max_rows
-
-    text_wrapper, text_onnx, text_features, text_mask = export_text_encoder(model, processor, args, out_dir)
-
-    backbone = BackboneWrapper(model, args.device, S).to(args.device).eval()
-    head = HeadWrapper(model, args.device, S).to(args.device).eval()
-    dummy_pixels = torch.randn(1, 3, *hw(S), device=args.device)
+    export_encoder(args, model, processor)
+    K = args.slots
+    wrapper = TextSam3Wrapper(model, args.imgsz, K).to(args.device).eval()
+    dummy = torch.randn(1, 3, *hw(args.imgsz), device=args.device)
     with torch.no_grad():
-        fpn0, fpn1, fpn2 = backbone(dummy_pixels)
-        rep = lambda t: t.expand(2, *t.shape[1:]).contiguous()
-        tf, tm = text_features.expand(2, -1, -1).contiguous(), text_mask.expand(2, -1).contiguous()
-        tm[1] = False
-        detections, masks = head(rep(fpn0), rep(fpn1), rep(fpn2), tf, tm)
-    assert torch.isfinite(detections).all() and torch.isfinite(masks).all(), "non-finite output (unused-row handling broken)"
-    print(f"[Check] fpn {tuple(fpn0.shape)} {tuple(fpn1.shape)} {tuple(fpn2.shape)} detections {tuple(detections.shape)} masks {tuple(masks.shape)}")
-    vit_onnx, head_onnx = os.path.join(out_dir, "vit.onnx"), os.path.join(out_dir, "head.onnx")
-    export_onnx(backbone, dummy_pixels, vit_onnx, ["pixel_values"], ["fpn0", "fpn1", "fpn2"],
-                {n: {0: "batch"} for n in ("pixel_values", "fpn0", "fpn1", "fpn2")}, args.opset)
-    export_onnx(head, (rep(fpn0), rep(fpn1), rep(fpn2), tf, tm), head_onnx, ["fpn0", "fpn1", "fpn2", "text_features", "text_mask"],
-                ["detections", "masks"], {n: {0: "rows"} for n in ("fpn0", "fpn1", "fpn2", "text_features", "text_mask", "detections", "masks")}, args.opset)
-    del backbone, head, text_wrapper, model
+        detections, masks = wrapper(dummy)
+    print(f"[Check] detections {tuple(detections.shape)} expect [1,{K * Q},6]; masks {tuple(masks.shape)}")
+    export_onnx(wrapper, dummy, onnx_path, ["pixel_values"], ["detections", "masks"],
+                {"pixel_values": {0: "batch"}, "detections": {0: "batch"}, "masks": {0: "batch"}}, args.opset)
+    del wrapper, model, detections, masks
     free_memory()
-    for p in (text_onnx, vit_onnx, head_onnx):
-        onnx_to_fp16(p, p)
-        free_memory()
+    onnx_to_fp16(onnx_path, onnx_path)
+    free_memory()
     config.write_manifest(args.cfg, out_dir)
-
     if not args.skip_trt:
-        extra = shlex.split(args.trt_args)
-        build_text_encoder(args, text_onnx, extra)
-        (H, W), B = hw(S), args.max_batch
-        gh, gw = H // 14, W // 14
-        run_trtexec(vit_onnx, vit_onnx.replace(".onnx", ".engine"),
-                    {"pixel_values": (f"{args.min_batch}x3x{H}x{W}", f"{args.opt_batch}x3x{H}x{W}", f"{B}x3x{H}x{W}")}, extra)
-        o = min(args.opt_rows, R)
-        feat = lambda n: {"fpn0": f"{n}x256x{4 * gh}x{4 * gw}", "fpn1": f"{n}x256x{2 * gh}x{2 * gw}", "fpn2": f"{n}x256x{gh}x{gw}",
-                          "text_features": f"{n}x32x256", "text_mask": f"{n}x32"}
-        run_trtexec(head_onnx, head_onnx.replace(".onnx", ".engine"),
-                    {k: (feat(1)[k], feat(o)[k], feat(R)[k]) for k in feat(1)}, extra)
+        (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
+        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")},
+                    shlex.split(args.trt_args) + [f"--staticPlugins={PLUGIN_LIB}"])
+    import shutil
+    shutil.copyfile(PLUGIN_LIB, os.path.join(out_dir, "libovd_text.so"))
+    print(f"[Plugin] {os.path.join(out_dir, 'libovd_text.so')}")
 
 
 def parse_args():
@@ -693,7 +621,7 @@ def parse_args():
     p.add_argument("config", help="export config, e.g. configs/baked.txt")
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a key of [export], e.g. --set classes=truck,car --set fix=false")
     p.add_argument("--skip-trt", action="store_true", help="only write the ONNX files")
-    p.add_argument("--output-dir", help="default: weight/sam3_{imgsz}_{mode}[_{classes}][_pruned][_stock]/")
+    p.add_argument("--output-dir", help="default: weight/sam3_{imgsz}_baked_{classes} or sam3_{imgsz}_text{slots}, [_pruned][_stock]/")
     a = p.parse_args()
     cfg = config.read(a.config, a.set)
     return types.SimpleNamespace(cfg=cfg, skip_trt=a.skip_trt, output_dir=a.output_dir, **{k: v for k, v in cfg.items() if k != "path"})
