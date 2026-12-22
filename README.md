@@ -69,7 +69,7 @@ SAM3 was trained at 1008 only. `export.py` rebuilds the position embeddings for 
 
 - **Recommended: 336, 672 (default), 1008.** Their grid (24, 48, 72 patches) is a whole number of the ViT's trained 24 x 24 windows, so the ViT runs exactly as trained.
 - **Other sizes** (multiples of 14, at least 280) stretch the window over the grid instead of padding it, as stock SAM3 does: 25-30% faster (420: 88 -> 64 ms), but outside the trained window size.
-- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). Keep both sides at 1008 or less. A wide input such as 1344x672 costs the pixels of 952 and is worse on every count: the rows of patches, not the columns, set the accuracy. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
+- **Non-square** (`--set imgsz=1008x672`) works end to end. For 16:9 video, 952 or 1008 square is the most accurate; `1008x560` keeps the aspect and is the fast choice (178 ms against 298 at 952, 0.02 less AP). Keep both sides at 1008 or less: a longer side does not fit the frame the DETR was trained in, and its boxes come out the wrong size. For large, near objects only, `672x336` is the fastest clean choice (1.6x faster than 672, loses half the small and mid objects; NOTES section 1).
 - `--set fix=false` exports stock SAM3 for comparison.
 
 ### Pruning
@@ -85,7 +85,7 @@ SAM3-Edge/
 ├── export.py        # SAM3 -> ONNX -> TensorRT from an export config, plus manifest.json
 ├── config.py        # reads the export configs, names the engine folder, fills in the manifest
 ├── refit.py         # baked shell engines: build once with refittable class text, refit per class set
-├── fix.py           # the imgsz != 1008 fixes (DETR frame, decoder box patches, ViT window, RoPE), switched by fix = true/false
+├── fix.py           # the imgsz != 1008 fixes (DETR frame, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prompts/         # object.pt, the learned prompt-free embedding
 ├── plugin/          # OvdExternalText TensorRT plugin (text mode)

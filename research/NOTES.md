@@ -11,7 +11,7 @@ Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings 
 | Reference | fixes are judged against the stock 1008 model's own detections; COCO labels only describe the 1008 model (AP 0.706, AP50 0.903) | SAM3 is a general model, the goal is its 1008 behaviour at a smaller size (2) |
 | imgsz | default 672; recommended 336 / 672 / 1008 | whole 24-patch windows: the ViT runs as trained (1) |
 | ViT | windowed layers positions 0..w-1; global layers `interp` (step 24/H) | the damage is the number of layers with a wrong step; `interp` is stock at 1008 (1) |
-| Boxes | up to 1008: the DETR runs in its trained 72 x 72 frame, the cells around the image as a few averaged grey tokens; a side over 1008: patch-centre grid + size patch | the DETR reads sizes in cells of a 72 frame; +0.02-0.03 AP for +0.5% time at 672 (2) |
+| Boxes | up to 1008: the DETR runs in its trained 72 x 72 frame, the cells around the image as a few averaged grey tokens; a side over 1008: the stock DETR, boxes off in size, not recommended | the DETR reads sizes in cells of a 72 frame; +0.02-0.03 AP for +0.5% time at 672 (2) |
 | Classes | one slot per class, N classes = N DETR passes | nothing training-free puts N classes in one slot (4) |
 | Prompt-free | official: empty `classes` = learned 8-token prompt `prompts/object.pt` | only training gives usable scores (5) |
 | Precision | FP16, strongly typed, `pixel_values` fp32 | (7) |
@@ -123,10 +123,31 @@ TensorRT b1: 672 137.6 -> 138.3 ms, 1008x560 177.9 -> 178.5. Engines on 300 COCO
 | block side 4 / 8 / 12 (image centred), 24 (corner) | AP 0.679 / 0.675 / 0.667, 0.617 with 180 / 60 / 20 / 5 tokens |
 | image in the corner instead of the centre (block 4) | 0.672 vs 0.679; 1008x560 0.687 vs 0.692 |
 | all 2880 grey tokens (`pad72`) | 0.680, lost 16.5%: no better than 60 |
+| the 48 x 48 tokens split into 72 x 72 before the DETR (copied / bilinear / bilinear + size patch) | 0.453 / 0.509 / 0.587, lost 31-34%, small boxes 23 / 23 / 9% too narrow, 5184 tokens: the size of an object is also in what the ViT wrote into the tokens, not only in the coordinates |
+| no extra token, more units in cells / 72 on top of the grid + size patches (0.649): RPB / encoder positions / both | 0.647 (small boxes +9%) / 0.555 / 0.545 |
+| grey states frozen per encoder layer (from an all-grey image) instead of tokens | boxes right, scores collapse: lost 59% at 0.5, 95% of them still there below it |
+| other fillings: grey tokens + noise (0.1 / 0.5 std), noisy grey image (0.1 / 0.5), black image | 0.676 / 0.675, 0.682 / 0.677, 0.683: within about 1 point of grey (0.676) on lost and invented, kept grey |
 
-**The two decoder patches**, still what carries a side over 1008. At grid H != 72 the stock decoder puts boxes toward the top-left and too small (width -14% at 336-504, -11% at 700, +8% at 1260). `fix.py` patches the decoder at import, both the identity at H = 72. Both are needed (without the frame): 672 AP 0.649 -> 0.573 without the grid, 0.512 without the size, 0.487 without either.
-1. **Grid**: `Sam3DetrDecoder._get_coords` returns `(i + 0.5)/H - 0.5/72`: training gives the patch centred at `(i + 0.5)/72` the coordinate `i/72`, and this keeps that half-patch offset at any H (stock: `i/H`, which moves the offset with H). Until 2026-12-22 it was `arange(H)/(H-1) * 71/72`, which only matches the two ends; the tables below were measured with it. Centre against 71/72 (150 images, 16:9 crops, against stock 1008): 672 AP 0.633 -> 0.649, APs 0.344 -> 0.377, IoU 0.873 -> 0.887, invented 7.0 -> 6.1%; 1344x672 AP 0.687 both, APs 0.444 -> 0.470, invented 7.5 -> 7.1%. Plain `(i + 0.5)/H` (tried 2026-08) is worse than stock: it is off by half a patch at 72 too.
-2. **Size**: the w, h of the reference-box sine embedding in cells / 72 (`w x H/72`, `fix.BOX_SIZE_FIX`). Grounded, not fitted: mis-stating the size by 72/H at 1008 reproduces the shrink of grid H.
+**Where the 72 sits** (2026-12-22, 672 in the frame, one part broken at a time the way a 48 grid would; 150 images, frame = AP 0.676, lost 16.2%, invented 5.7%):
+
+| part | AP | lost | invented | effect |
+|---|---|---|---|---|
+| w, h into `ref_point_head` x 1.5 | 0.517 | 17.2% | 6.5% | small boxes 20% too narrow |
+| RPB deltas x 1.5 (`box_rpb_embed_x/y`) | 0.566 | 16.3% | 7.0% | small boxes 17% too narrow |
+| encoder positions stretched over the frame | 0.601 | 31.0% | 3.6% | scores fall below 0.5 |
+| box centre, or decoder key positions, stretched | 0.676 / 0.674 | 15.5 / 16.2% | 5.3 / 5.4% | none |
+| grey hidden from the image tokens in the encoder | 0.682 | 22.3% | 3.8% | scores fall |
+| grey hidden from the queries in the decoder | 0.577 | 20.6% | 12.0% | invented boxes, small objects |
+| grey hidden everywhere | 0.565 | 27.3% | 10.1% | box size still right |
+| grey keeps its attention share but its values are zeroed | 0.482 | 42.8% | 8.2% | the content matters, not only the softmax share |
+
+So the unit is in three known places and a formula converts it; the need for tokens in the rest of the frame is spread out: hiding grey in any single layer of the encoder or the decoder moves AP by at most 0.006, and 24-32% of the attention goes to it (59-75% for the presence token). No weight to edit for it. Dropping the extra tokens without losing accuracy would need training (untried; the image self-attention and the query-to-image attention, 3.2 M of 22 M parameters, are where to start).
+
+**The two decoder patches** (removed 2026-12-22, the user's call; the frame made them the identity up to 1008). At grid H != 72 the stock decoder puts boxes toward the top-left and too small (width -14% at 336-504, -11% at 700, +8% at 1260). `fix.py` patched the decoder, both the identity at H = 72. Both were needed without the frame: 672 AP 0.649 -> 0.573 without the grid, 0.512 without the size, 0.487 without either.
+1. **Grid**: `Sam3DetrDecoder._get_coords` returned `(i + 0.5)/H - 0.5/72`: training gives the patch centred at `(i + 0.5)/72` the coordinate `i/72`, and this keeps that half-patch offset at any H (stock: `i/H`, which moves the offset with H). Until 2026-12-22 it was `arange(H)/(H-1) * 71/72`, which only matches the two ends; the tables below were measured with it. Centre against 71/72 (150 images, 16:9 crops, against stock 1008): 672 AP 0.633 -> 0.649, APs 0.344 -> 0.377, IoU 0.873 -> 0.887, invented 7.0 -> 6.1%; 1344x672 AP 0.687 both, APs 0.444 -> 0.470, invented 7.5 -> 7.1%. Plain `(i + 0.5)/H` (tried 2026-08) is worse than stock: it is off by half a patch at 72 too.
+2. **Size**: the w, h of the reference-box sine embedding in cells / 72 (`w x H/72`). Grounded, not fitted: mis-stating the size by 72/H at 1008 reproduces the shrink of grid H.
+
+Without them a side over 1008 gets the stock DETR: 1344x672 AP 0.687 -> 0.576, APs 0.470 -> 0.270, IoU 0.900 -> 0.804, lost 9.5 -> 11.5%, invented 7.1 -> 7.7% (150 images, 16:9 crops). Up to 1008 the removal changes no bit (420, 672, 896x504, 1008x560, 1008; one image). The patches are in the git history (`c7b2630`).
 
 Each fix alone at 420 (window on, against stock 1008):
 
@@ -136,7 +157,7 @@ Each fix alone at 420 (window on, against stock 1008):
 | window only | | | 0.761 | 61.9% | 473 | -14.3% | -7.6% | 0.279 | 0.475 |
 | window + grid | x | | 0.786 | 60.9% | 461 | -13.8% | -6.9% | 0.317 | 0.525 |
 | window + size | | x | 0.773 | 53.2% | 288 | -3.2% | -2.4% | 0.359 | 0.647 |
-| window + grid + size (`fix = true`) | x | x | 0.811 | 50.2% | 245 | -4.0% | -2.1% | 0.444 | 0.676 |
+| window + grid + size | x | x | 0.811 | 50.2% | 245 | -4.0% | -2.1% | 0.444 | 0.676 |
 
 The ViT window alone barely changes anything (IoU 0.764 -> 0.761, AP +0.004): it is a speed fix. The size patch carries the bias (-14 -> -3%) and the invented boxes (473 -> 288), +0.080 AP alone; the grid patch moves IoU more (it removes the top-left shift), +0.038 alone and +0.085 on top of size (together +0.165, more than the sum).
 
@@ -149,7 +170,7 @@ The ViT window alone barely changes anything (IoU 0.764 -> 0.761, AP +0.004): it
 | query centre / keys / whole decoder / DETR encoder in the 72 frame | no change, or loses objects (decoder: lost 70%) |
 | constant w/h bias on the box head | right at 420, +4.7% at 700, +7.9% at 1008 |
 
-SAM3.1 (multiplex checkpoint) shows the same shrink; not supported. `box_fix/compare_bus.py` draws bus.jpg against the 1008 model.
+SAM3.1 (multiplex checkpoint) shows the same shrink; not supported. The numbers behind this section's older tables: `box_fix/*.csv`; `box_fix/residual_vs1008.py` compares two detection files.
 
 **Check on SA-Co/Gold** (SAM3's own benchmark, SA-1B subset: 997 images, 13258 image-phrase pairs of which 5590 have no object, mostly 2-4-word phrases; boxes only; `saco/run.py`, `saco/score.py`, eager FP16). Against the GT of annotator a (score >= 0.5, IoU 0.5; cgF1 = 100 x positive micro F1 x pair-level MCC; human = annotator b):
 
