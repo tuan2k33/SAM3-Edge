@@ -1,7 +1,7 @@
 """Baked shell engines: build an engine whose class text (text_features, text_mask) stays refittable, then write one engine per class set by refitting
 those two weights instead of building (export.py runs both in a child process, so the builder does not share the 7 GB with torch).
 
-    python refit.py build  <baked sam3.onnx> <shell.engine> --batch 1 2 4 --hw 672 672 [--trt-args "--memPoolSize=workspace:1536 --builderOptimizationLevel=3"]
+    python refit.py build  <baked sam3.onnx> <shell.engine> --batch 1 2 4 --size 672 [--trt-args "--memPoolSize=workspace:1536 --builderOptimizationLevel=3"]
     python refit.py refit  <shell.engine> <out sam3.engine> <text.npz>     (text_features [N,32,256], text_mask [N,32])
 build exits with 2 when --trt-args has a flag it does not translate (export.py then builds with trtexec)."""
 import argparse, os, shlex, sys, time
@@ -28,7 +28,7 @@ def translate(trt_args):
     return out
 
 
-def build(onnx_path, engine_path, batch, hw, opts):
+def build(onnx_path, engine_path, batch, size, opts):
     t0 = time.perf_counter()
     b = trt.Builder(LOG)
     net = b.create_network(1 << int(trt.NetworkDefinitionCreationFlag.STRONGLY_TYPED))
@@ -45,7 +45,7 @@ def build(onnx_path, engine_path, batch, hw, opts):
     if "level" in opts:
         c.builder_optimization_level = opts["level"]
     prof = b.create_optimization_profile()
-    prof.set_shape("pixel_values", *[(k, 3, *hw) for k in batch])
+    prof.set_shape("pixel_values", *[(k, 3, size, size) for k in batch])
     c.add_optimization_profile(prof)
     cache_path = os.path.join(ROOT, "weight", "timing.cache")
     c.set_timing_cache(c.create_timing_cache(open(cache_path, "rb").read() if os.path.exists(cache_path) else b""), False)
@@ -82,7 +82,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
     a = sp.add_parser("build"); a.add_argument("onnx"); a.add_argument("engine"); a.add_argument("--batch", type=int, nargs=3, required=True)
-    a.add_argument("--hw", type=int, nargs=2, required=True); a.add_argument("--trt-args", default="")
+    a.add_argument("--size", type=int, required=True); a.add_argument("--trt-args", default="")
     a = sp.add_parser("refit"); a.add_argument("shell"); a.add_argument("engine"); a.add_argument("npz")
     x = ap.parse_args()
     if x.cmd == "build":
@@ -90,6 +90,6 @@ if __name__ == "__main__":
         if opts is None:
             print(f"[Shell] trt_args {x.trt_args!r}: a flag the shell builder does not translate", flush=True)
             sys.exit(2)
-        build(x.onnx, x.engine, x.batch, x.hw, opts)
+        build(x.onnx, x.engine, x.batch, x.size, opts)
     else:
         refit(x.shell, x.engine, x.npz)

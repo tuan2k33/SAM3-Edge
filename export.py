@@ -63,10 +63,6 @@ class Zero(nn.Module):
         return (z, None) if self.pair else z
 
 
-def hw(imgsz):
-    return (imgsz, imgsz) if isinstance(imgsz, int) else (imgsz[1], imgsz[0])
-
-
 def _sine_pos_enc(B, H, W, device, dtype, num_pos_feats=128, temp=10000):
     scale = 2 * math.pi
     y = torch.arange(1, H+1, dtype=dtype, device=device).view(1,H,1).expand(B,H,W)
@@ -99,34 +95,32 @@ class _VisionEncoder(nn.Module):
         self.neck        = sam3.vision_encoder.neck
 
         ps = bb.config.patch_size
-        Hp, Wp = (n // ps for n in hw(imgsz))
-        self.Hp, self.Wp = Hp, Wp
+        H = self.H = imgsz // ps
         D = bb.config.hidden_size
 
-        fix.apply_vit(bb, Hp, Wp, device)
+        fix.apply_vit(bb, H, device)
 
         orig = bb.embeddings.position_embeddings.data
         n0   = int(orig.shape[1] ** 0.5)
         pe   = orig.reshape(1, n0, n0, D).permute(0, 3, 1, 2)
-        rh   = Hp // n0 + 1
-        rw   = Wp // n0 + 1
-        pe   = pe.tile([1, 1, rh, rw])[:, :, :Hp, :Wp]
-        pe   = pe.permute(0, 2, 3, 1).reshape(1, Hp * Wp, D)
+        reps = H // n0 + 1
+        pe   = pe.tile([1, 1, reps, reps])[:, :, :H, :H]
+        pe   = pe.permute(0, 2, 3, 1).reshape(1, H * H, D)
         self.register_buffer("vit_pos_embed", pe.to(device))
 
         npf  = sam3.vision_encoder.neck.config.fpn_hidden_size // 2
-        pos2 = _sine_pos_enc(1, Hp, Wp, torch.device(device), torch.float32, npf)
+        pos2 = _sine_pos_enc(1, H, H, torch.device(device), torch.float32, npf)
         self.register_buffer("fpn_pos_2", pos2)
 
     def _encode(self, images: torch.Tensor):
         B   = images.shape[0]
         emb = self.patch_embed(images) + self.vit_pos_embed
         emb = self.dropout(emb)
-        hs  = self.layer_norm(emb.view(B, self.Hp, self.Wp, -1))
+        hs  = self.layer_norm(emb.view(B, self.H, self.H, -1))
         for layer in self.layers:
             hs = layer(hs)
-        spatial = (hs.view(B, self.Hp * self.Wp, -1)
-                     .view(B, self.Hp, self.Wp, -1)
+        spatial = (hs.view(B, self.H * self.H, -1)
+                     .view(B, self.H, self.H, -1)
                      .permute(0, 3, 1, 2))
         fpn, _ = self.neck(spatial)
         return fpn, B
@@ -226,17 +220,16 @@ class _Head(nn.Module):
         self.prompt_cross_attn_norm = sam3.mask_decoder.prompt_cross_attn_norm
         self.pixel_decoder = sam3.mask_decoder.pixel_decoder
         self.instance_proj = sam3.mask_decoder.instance_projection
-        H, W = hw(imgsz)
-        self.Hp, self.Wp = H // sam3.vision_encoder.backbone.config.patch_size, W // sam3.vision_encoder.backbone.config.patch_size
-        self.register_buffer("scale", torch.tensor([W, H, W, H], dtype=torch.float32))
+        self.H = imgsz // sam3.vision_encoder.backbone.config.patch_size
+        self.register_buffer("scale", torch.tensor([imgsz] * 4, dtype=torch.float32))
         self.register_buffer("first_token", torch.arange(CTX_LEN) == 0)
         fix.clear_frame(sam3.detr_encoder, sam3.detr_decoder)
-        if fix.frame_needed(self.Hp, self.Wp):
+        if fix.frame_needed(self.H):
             with torch.no_grad():
                 full = _VisionEncoder(sam3, device, 1008).to(sam3.dtype)
                 grey, pos = full(torch.zeros(1, 3, 1008, 1008, device=device, dtype=sam3.dtype))
-            self.decoder.frame = fix.DetrFrame(sam3.detr_encoder, sam3.detr_decoder, grey, pos, self.Hp, self.Wp)
-            fix.apply_vit(sam3.vision_encoder.backbone, self.Hp, self.Wp, device)
+            self.decoder.frame = fix.DetrFrame(sam3.detr_encoder, sam3.detr_decoder, grey, pos, self.H)
+            fix.apply_vit(sam3.vision_encoder.backbone, self.H, device)
             del full, grey, pos
             torch.cuda.empty_cache()
 
@@ -249,7 +242,7 @@ class _Head(nn.Module):
 
     def _prototypes(self, fpn0, fpn1, enc_hidden):
         B = fpn0.shape[0]
-        enc_vis = enc_hidden[:, :self.Hp * self.Wp, :].transpose(1, 2).reshape(B, -1, self.Hp, self.Wp)
+        enc_vis = enc_hidden[:, :self.H * self.H, :].transpose(1, 2).reshape(B, -1, self.H, self.H)
         return self.instance_proj(self.pixel_decoder([fpn0, fpn1, enc_vis]))
 
     def rows(self, fpn2, fpn_pos, fpn0, fpn1, text_flat, text_mask):
@@ -516,13 +509,13 @@ def build_baked(args, onnx_path, engine_path, tdir, text_features, text_mask):
     """A refit of the cached shell engine of this template (refit.py): the shell is built once per template, batch profile, trt_args, TensorRT and GPU,
     with the class text refittable; each class set then takes seconds instead of a build. Falls back to trtexec when trt_args has a flag refit.py does not
     translate. With the shell already there, export_baked starts the refit before writing the ONNX instead (start_refit)."""
-    (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
+    S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
     shell = os.path.join(tdir, f"shell_{shell_key(args)}.engine")
     tool = [sys.executable, os.path.join(ROOT, "refit.py")]
     if not os.path.exists(shell):
-        rc = subprocess.run(tool + ["build", onnx_path, shell, "--batch", str(mn), str(op), str(mx), "--hw", str(H), str(W), "--trt-args", args.trt_args]).returncode
+        rc = subprocess.run(tool + ["build", onnx_path, shell, "--batch", str(mn), str(op), str(mx), "--size", str(S), "--trt-args", args.trt_args]).returncode
         if rc == 2:
-            return run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")}, shlex.split(args.trt_args))
+            return run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")}, shlex.split(args.trt_args))
         if rc:
             raise RuntimeError("shell build failed")
     finish_refit(start_refit(shell, engine_path, tdir, text_features, text_mask))
@@ -545,7 +538,7 @@ def export_baked(args):
     else:
         os.makedirs(tdir, exist_ok=True)
         wrapper = TemplateSam3Wrapper(model, n, args.imgsz).to(args.device).eval()
-        dummy = (torch.randn(1, 3, *hw(args.imgsz), device=args.device), text_embeds, attn_masks > 0)
+        dummy = (torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device), text_embeds, attn_masks > 0)
         with torch.no_grad():
             detections, masks = wrapper(*dummy)
         print(f"[Check] detections {tuple(detections.shape)} expect [1,{n * Q},6]; masks {tuple(masks.shape)}; "
@@ -608,7 +601,7 @@ def export_text(args):
     export_encoder(args, model, processor)
     K = args.slots
     wrapper = TextSam3Wrapper(model, args.imgsz, K).to(args.device).eval()
-    dummy = torch.randn(1, 3, *hw(args.imgsz), device=args.device)
+    dummy = torch.randn(1, 3, args.imgsz, args.imgsz, device=args.device)
     with torch.no_grad():
         detections, masks = wrapper(dummy)
     print(f"[Check] detections {tuple(detections.shape)} expect [1,{K * Q},6]; masks {tuple(masks.shape)}")
@@ -620,8 +613,8 @@ def export_text(args):
     free_memory()
     config.write_manifest(args.cfg, out_dir)
     if not args.skip_trt:
-        (H, W), mn, op, mx = hw(args.imgsz), args.min_batch, args.opt_batch, args.max_batch
-        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{H}x{W}", f"{op}x3x{H}x{W}", f"{mx}x3x{H}x{W}")},
+        S, mn, op, mx = args.imgsz, args.min_batch, args.opt_batch, args.max_batch
+        run_trtexec(onnx_path, engine_path, {"pixel_values": (f"{mn}x3x{S}x{S}", f"{op}x3x{S}x{S}", f"{mx}x3x{S}x{S}")},
                     shlex.split(args.trt_args) + [f"--staticPlugins={PLUGIN_LIB}"])
     import shutil
     shutil.copyfile(PLUGIN_LIB, os.path.join(out_dir, "libovd_text.so"))

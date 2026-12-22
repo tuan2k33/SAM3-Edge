@@ -1,11 +1,9 @@
-"""Non-square inputs on 16:9 frames (research/NOTES.md section 1, non-square). COCO val2017 landscape images (w/h >= 1.3) cropped to their centre 16:9
+"""Square inputs on 16:9 frames (research/NOTES.md sections 1, 2 and 8). COCO val2017 landscape images (w/h >= 1.3) cropped to their centre 16:9
 band; a label more than half outside the band becomes an ignore region. The first --n such images with a label of person, car, dog or cup; prompts = the
 4 classes. Eager FP16, NMS 0.6, boxes >= 0.05 kept, normalised to the crop. One run per process (output/aspect/dets/<run>.npz); score.py scores them.
 
-Run spec  <W>x<H> or <S>[s][+axis][+pad][+gwin][+two]   s = stock SAM3 (fix off), axis = fix.ROPE_ASPECT axis, pad = the 16:9 crop letterboxed into
-          W x H (grey right band) instead of stretched, gwin = the 4 global ViT layers attend within squares of the short side (the ViT then runs as
-          side-by-side square passes, the DETR on the whole grid), two = two square crops of the 16:9 frame (left and right edge, side = its height,
-          overlapping) run at S x S each, boxes merged with NMS.
+Run spec  <S>[s][+pad]   s = stock SAM3 (fix off), pad = the 16:9 crop letterboxed into S x S (grey band) instead of stretched. The non-square rows of
+aspect.csv come from the variants removed with the non-square input (git history, 68ee69a).
 
     HF_TOKEN=offline HF_HUB_OFFLINE=1 .venv/bin/python research/aspect/run.py 1008s [--n 300]"""
 import argparse, collections, json, os, sys, time, zipfile
@@ -64,11 +62,9 @@ print("images", len(items), "labels", sum(not t["iscrowd"] for t in gt_anns), fl
 spec = a.run.split("+")
 size, stock = spec[0], spec[0].endswith("s")
 size = size.rstrip("s")
-W, H = (int(v) for v in size.split("x")) if "x" in size else (int(size), int(size))
+S = W = H = int(size)
 fix.set_fix(not stock)
-fix.ROPE_ASPECT = "axis" if "axis" in spec else "iso"
 pad = "pad" in spec
-gwin, two = "gwin" in spec, "two" in spec
 z = zipfile.ZipFile(f"{a.coco}/val2017.zip")
 
 
@@ -102,42 +98,15 @@ model = Sam3Model.from_pretrained("facebook/sam3", token=tok).half().to("cuda").
 proc = Sam3Processor.from_pretrained("facebook/sam3", token=tok)
 TE, AM = E.encode_concepts(model, proc, CLASSES)
 TE, AM = TE.cuda().half(), (AM > 0).cuda()
-size_arg = W if W == H else (W, H)
-wrap = E.DynamicVisionDecoderWrapper(model, "cuda", size_arg, K=len(CLASSES)).half().cuda().eval()
-if gwin:
-    bb = model.vision_encoder.backbone
-    Hp, Wp = H // 14, W // 14
-    m = min(Hp, Wp)
-    for j in bb.config.global_attn_indexes:
-        layer = bb.layers[j]
-        layer.window_size = m
-        layer.position_ids = (fix._grid_positions(m, 1) * (bb.config.window_size / m)).float().cuda()
-
-
-def tiles(it):
-    img = cv2.imdecode(np.frombuffer(z.read("val2017/" + it["file"]), np.uint8), cv2.IMREAD_COLOR)[it["y0"]:it["y0"] + it["ch"]]
-    h, w = img.shape[:2]
-    for x0 in (0, w - h):
-        t = (cv2.cvtColor(cv2.resize(img[:, x0:x0 + h], (W, H)).astype(np.float32), cv2.COLOR_BGR2RGB) - 127.5) / 127.5
-        yield torch.from_numpy(t).permute(2, 0, 1)[None].half().cuda(), x0 / w, h / w
+wrap = E.DynamicVisionDecoderWrapper(model, "cuda", S, K=len(CLASSES)).half().cuda().eval()
 
 
 rows, t0 = [], time.perf_counter()
 with torch.no_grad():
     for i, it in enumerate(items):
-        parts = []
-        if two:
-            for x, ox, fw in tiles(it):
-                d = wrap(x, TE[None], AM[None])[0][0].float().cpu().numpy()
-                d[:, [0, 2]] = ox + d[:, [0, 2]] / W * fw
-                d[:, [1, 3]] = d[:, [1, 3]] / H
-                parts.append(d)
-        else:
-            x, sx, sy = load(it)
-            d = wrap(x, TE[None], AM[None])[0][0].float().cpu().numpy()
-            d[:, :4] = d[:, :4] / np.array([W * sx, H * sy, W * sx, H * sy])
-            parts.append(d)
-        d = np.concatenate(parts)
+        x, sx, sy = load(it)
+        d = wrap(x, TE[None], AM[None])[0][0].float().cpu().numpy()
+        d[:, :4] = d[:, :4] / np.array([W * sx, H * sy, W * sx, H * sy])
         for k in range(len(CLASSES)):
             dk = d[d[:, 5] == k]
             dk = dk[dk[:, 4] >= 0.05]

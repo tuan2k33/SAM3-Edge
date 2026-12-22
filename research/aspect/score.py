@@ -1,7 +1,7 @@
 """Score research/aspect/run.py runs: COCO AP on the 16:9 crops (pycocotools, the 4 classes) and, against the reference run (stock 1008), per pair at
 IoU >= 0.5 of the boxes >= 0.5: mean IoU, lost and invented (% of the reference boxes), by reference box width in 1008 pixels.
 
-    .venv/bin/python research/aspect/score.py 1008s_n300 672_n300 1344x672_n300 [--ref 1008s_n300] [--csv]"""
+    .venv/bin/python research/aspect/score.py 1008s_n300 672_n300 [--ref 1008s_n300] [--csv]"""
 import argparse, contextlib, csv, io, json, os
 import numpy as np
 from pycocotools.coco import COCO

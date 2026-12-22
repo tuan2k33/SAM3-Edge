@@ -1,14 +1,11 @@
 """The imgsz != 1008 fixes of SAM3, all in one place (research/NOTES.md sections 1 and 2). apply_vit sets the ViT window and RoPE positions for a grid.
-DetrFrame runs the DETR in its trained 72 x 72 frame (a grid with both sides up to 72; a side over 72 gets the stock DETR, whose boxes come out a little
-large along it). set_fix(True) (the default) = all of them, set_fix(False) = stock SAM3.
+DetrFrame runs the DETR in its trained 72 x 72 frame (a grid up to 72; a larger one gets the stock DETR). set_fix(True) (the default) = all of them, set_fix(False) = stock SAM3.
 
     FRAME_BLOCK   side of the blocks of grey cells averaged into one token around the image (8: 60 tokens at 672); None = no frame
 
-    VIT_WINDOW    auto (the trained 24-window stretched over the grid, each axis on its own), 24 (stock, padded), global or N: see resolve_window
+    VIT_WINDOW    auto (the trained 24-window stretched over the grid), 24 (stock, padded), global or N: see resolve_window
     GLOBAL_ROPE   RoPE step of the global layers: interp (stock: the grid squeezed into the trained 0..24 span, the default), one (one position per patch); research: third, quarter, off (all 0)
     WIN_ROPE_SCALE research only, default None: the windowed layers get positions 0..w-1 times this (research/rope)
-    ROPE_ASPECT   non-square grids: iso (the global layers' interp step 24/min(Hp, Wp) on both axes, patches stay square, the default) or axis
-                  (24/Hp down, 24/Wp across: both axes squeezed into the trained 0..24 span); the same at Hp = Wp
     WIN_ROPE_LAYERS research only, default None: the layer indexes WIN_ROPE_SCALE applies to (None: all windowed layers)
 """
 import math
@@ -26,7 +23,6 @@ VIT_WINDOW = "auto"
 GLOBAL_ROPE = "interp"
 WIN_ROPE_SCALE = None
 WIN_ROPE_LAYERS = None
-ROPE_ASPECT = "iso"
 _TRAIN_WINDOW = 24
 
 
@@ -40,8 +36,8 @@ def resolve_window(choice, H):
     return int(choice)
 
 
-def _grid_positions(n, step, m=None):
-    hh, ww = torch.meshgrid(torch.arange(n), torch.arange(m or n), indexing="ij")
+def _grid_positions(n, step):
+    hh, ww = torch.meshgrid(torch.arange(n), torch.arange(n), indexing="ij")
     return torch.stack([ww.flatten(), hh.flatten()], dim=-1) * step
 
 
@@ -50,8 +46,8 @@ def set_fix(on):
     VIT_WINDOW, GLOBAL_ROPE, FRAME_BLOCK = ("auto", "interp", 8) if on else ("24", "interp", None)
 
 
-def frame_needed(Hp, Wp):
-    return bool(FRAME_BLOCK) and max(Hp, Wp) <= _TRAIN_GRID and (Hp, Wp) != (_TRAIN_GRID, _TRAIN_GRID)
+def frame_needed(H):
+    return bool(FRAME_BLOCK) and H < _TRAIN_GRID
 
 
 def clear_frame(detr_encoder, detr_decoder):
@@ -65,27 +61,26 @@ class DetrFrame(torch.nn.Module):
     those cells, the cells around them hold the features of a grey image (grey, pos: [1,C,72,72], from the ViT at 1008), averaged over blocks of
     FRAME_BLOCK x FRAME_BLOCK. A block of m equal tokens weighs in a softmax what one token with + log m on its score does."""
 
-    def __init__(self, detr_encoder, detr_decoder, grey, pos, Hp, Wp):
+    def __init__(self, detr_encoder, detr_decoder, grey, pos, H):
         super().__init__()
         G, B = _TRAIN_GRID, FRAME_BLOCK
-        y0, x0 = (G - Hp) // 2, (G - Wp) // 2
-        y1, x1 = y0 + Hp, x0 + Wp
-        cuts = lambda a, b: [(i, min(i + B, b)) for i in range(a, b, B)]
-        blocks = [(r, c) for r in cuts(0, y0) + cuts(y1, G) for c in cuts(0, G)] + [(r, c) for r in cuts(y0, y1) for c in cuts(0, x0) + cuts(x1, G)]
+        a, b = (G - H) // 2, (G - H) // 2 + H
+        cuts = lambda i, j: [(k, min(k + B, j)) for k in range(i, j, B)]
+        blocks = [(r, c) for r in cuts(0, a) + cuts(b, G) for c in cuts(0, G)] + [(r, c) for r in cuts(a, b) for c in cuts(0, a) + cuts(b, G)]
         mean = lambda t: torch.stack([t[0, :, r[0]:r[1], c[0]:c[1]].float().mean((1, 2)) for r, c in blocks])[None].to(t.dtype)
         count = torch.tensor([(r[1] - r[0]) * (c[1] - c[0]) for r, c in blocks], dtype=torch.float32, device=grey.device)
         rows, cols = (torch.zeros(len(blocks), G, device=grey.device) for _ in range(2))
         for i, (r, c) in enumerate(blocks):
             rows[i, r[0]:r[1]] = 1 / (r[1] - r[0])
             cols[i, c[0]:c[1]] = 1 / (c[1] - c[0])
-        self.rows, self.cols = (y0, y1), (x0, x1)
+        self.image = slice(a, b)
         self.register_buffer("grey", mean(grey))
-        self.register_buffer("pos", torch.cat([pos[:, :, y0:y1, x0:x1].flatten(2).transpose(1, 2), mean(pos)], 1))
-        self.register_buffer("log_count", torch.cat([torch.zeros(Hp * Wp, device=grey.device), count.log()]))
+        self.register_buffer("pos", torch.cat([pos[:, :, a:b, a:b].flatten(2).transpose(1, 2), mean(pos)], 1))
+        self.register_buffer("log_count", torch.cat([torch.zeros(H * H, device=grey.device), count.log()]))
         self.register_buffer("block_rows", rows)
         self.register_buffer("block_cols", cols)
-        self.register_buffer("offset", torch.tensor([x0 / G, y0 / G] * 2, device=grey.device))
-        self.register_buffer("zoom", torch.tensor([G / Wp, G / Hp] * 2, device=grey.device))
+        self.register_buffer("offset", torch.tensor([a / G] * 4, device=grey.device))
+        self.register_buffer("zoom", torch.tensor([G / H] * 4, device=grey.device))
         self.config = detr_encoder.config
         self.encoder_layers = detr_encoder.layers
         clear_frame(detr_encoder, detr_decoder)
@@ -105,7 +100,7 @@ class DetrFrame(torch.nn.Module):
         enc = lambda d: torch.sign(d * 8) * torch.log2(torch.abs(d * 8) + 1.0) / math.log2(8)
         y = decoder.box_rpb_embed_y(enc(cells - boxes[:, :, None, 1::2]))
         x = decoder.box_rpb_embed_x(enc(cells - boxes[:, :, None, 0::2]))
-        image = (y[:, :, self.rows[0]:self.rows[1]].unsqueeze(3) + x[:, :, self.cols[0]:self.cols[1]].unsqueeze(2)).flatten(2, 3)
+        image = (y[:, :, self.image].unsqueeze(3) + x[:, :, self.image].unsqueeze(2)).flatten(2, 3)
         around = self.block_rows.to(y.dtype) @ y + self.block_cols.to(x.dtype) @ x
         return torch.cat([image, around], 2).permute(0, 3, 1, 2).contiguous()
 
@@ -123,47 +118,26 @@ class DetrFrame(torch.nn.Module):
         return (boxes - self.offset) * self.zoom
 
 
-def _rect_window_forward(self, hidden_states, **kwargs):
-    x = self.layer_norm1(hidden_states)
-    B, H, W, C = x.shape
-    h, w = self.window_hw
-    nh, nw = -(-H // h), -(-W // w)
-    x = F.pad(x, (0, 0, 0, nw * w - W, 0, nh * h - H))
-    x = x.view(B, nh, h, nw, w, C).permute(0, 1, 3, 2, 4, 5).reshape(-1, h, w, C)
-    x, _ = self.attention(x, self.rotary_emb(x, self.position_ids), **kwargs)
-    x = x.view(B, nh, nw, h, w, C).permute(0, 1, 3, 2, 4, 5).reshape(B, nh * h, nw * w, C)[:, :H, :W]
-    x = hidden_states + x
-    return x + self.dropout(self.mlp(self.layer_norm2(x)))
-
-
-def apply_vit(backbone, Hp, Wp, device):
-    """Window size and RoPE positions of every ViT layer for a grid of Hp x Wp patches, by VIT_WINDOW and GLOBAL_ROPE. With VIT_WINDOW = 24 the
-    windowed layers are left as they are. A window of h x w patches gets the positions 0..h-1 and 0..w-1 (one per patch, as trained)."""
-    win_h, win_w = resolve_window(VIT_WINDOW, Hp), resolve_window(VIT_WINDOW, Wp)
+def apply_vit(backbone, H, device):
+    """Window size and RoPE positions of every ViT layer for a grid of H x H patches, by VIT_WINDOW and GLOBAL_ROPE. With VIT_WINDOW = 24 the
+    windowed layers are left as they are. A window of w x w patches gets the positions 0..w-1 (one per patch, as trained)."""
+    window = resolve_window(VIT_WINDOW, H)
     glob = set(getattr(backbone.config, "global_attn_indexes", ()))
     for i, layer in enumerate(backbone.layers):
         if VIT_WINDOW == str(_TRAIN_WINDOW) or i in glob:
             continue
-        layer.window_size = win_h
-        layer.position_ids = _grid_positions(win_h, 1, win_w).to(device)
-        layer.__dict__.pop("forward", None)
-        if win_h != win_w:
-            layer.window_hw = (win_h, win_w)
-            layer.forward = _rect_window_forward.__get__(layer)
+        layer.window_size = window
+        layer.position_ids = _grid_positions(window, 1).to(device)
 
     for layer in backbone.layers:
         if layer.window_size:
             continue
         cfg = getattr(layer, "config", backbone.config)
-        scale = {"interp": cfg.window_size / min(Hp, Wp), "third": 1 / 3, "one": 1, "quarter": 1 / 4, "off": 0}[GLOBAL_ROPE]
-        pos = _grid_positions(Hp, scale, Wp)
-        if GLOBAL_ROPE == "interp" and ROPE_ASPECT == "axis" and Hp != Wp:
-            pos = _grid_positions(Hp, 1, Wp) * torch.tensor([cfg.window_size / Wp, cfg.window_size / Hp])
-        layer.position_ids = pos.to(device)
+        scale = {"interp": cfg.window_size / H, "third": 1 / 3, "one": 1, "quarter": 1 / 4, "off": 0}[GLOBAL_ROPE]
+        layer.position_ids = _grid_positions(H, scale).to(device)
 
     if WIN_ROPE_SCALE is not None:
         for i, layer in enumerate(backbone.layers):
             if layer.window_size:
                 scale = WIN_ROPE_SCALE if WIN_ROPE_LAYERS is None or i in WIN_ROPE_LAYERS else 1
-                h, w = layer.window_hw if "forward" in layer.__dict__ else (layer.window_size,) * 2
-                layer.position_ids = (_grid_positions(h, 1, w) * scale).float().to(device)
+                layer.position_ids = (_grid_positions(layer.window_size, 1) * scale).float().to(device)

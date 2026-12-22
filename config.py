@@ -51,16 +51,12 @@ def read(path, sets=()):
         assert k.strip() in DEFAULTS, f"--set {s!r}: unknown key (known: {', '.join(DEFAULTS)})"
         raw[k.strip()] = v.strip()
     assert raw["mode"] in MODES, f"{path}: mode must be one of {MODES}"
-    sides = []
-    for v in raw["imgsz"].lower().split("x"):
-        v = int(v)
-        if v % PATCH:
-            print(f"[Config] WARNING: imgsz side {v} is not a multiple of {PATCH}, using {v // PATCH * PATCH}")
-            v -= v % PATCH
-        sides.append(v)
-    assert len(sides) in (1, 2), f"imgsz {raw['imgsz']!r}: S or WxH"
-    assert max(sides) <= 1008, f"imgsz {raw['imgsz']!r}: a side over 1008, the size SAM3 was trained at, is not supported"
-    imgsz = sides[0] if len(sides) == 1 or sides[0] == sides[1] else tuple(sides)
+    assert raw["imgsz"].strip().isdigit(), f"imgsz {raw['imgsz']!r}: one number, the input is square"
+    imgsz = int(raw["imgsz"])
+    if imgsz % PATCH:
+        print(f"[Config] WARNING: imgsz {imgsz} is not a multiple of {PATCH}, using {imgsz // PATCH * PATCH}")
+        imgsz -= imgsz % PATCH
+    assert imgsz <= 1008, f"imgsz {imgsz}: over 1008, the size SAM3 was trained at, is not supported"
     fix = raw["fix"].strip().lower()
     assert fix in ("true", "false"), f"fix must be true or false, not {raw['fix']!r}"
     max_batch = int(raw["max_batch"]) if raw["max_batch"].strip() else MAX_BATCH[raw["mode"]]
@@ -74,16 +70,12 @@ def read(path, sets=()):
         trt_args=raw["trt_args"], prune=parse_prune(raw["prune"]))
 
 
-def size_tag(imgsz):
-    return str(imgsz) if isinstance(imgsz, int) else f"{imgsz[0]}x{imgsz[1]}"
-
-
 def variant_tag(cfg):
     return ("_pruned" if cfg["prune"] else "") + ("" if cfg["fix"] else "_stock")
 
 
 def engine_dir(cfg, classes=None):
-    S, mode = size_tag(cfg["imgsz"]), cfg["mode"]
+    S, mode = cfg["imgsz"], cfg["mode"]
     if mode == "baked":
         cl = classes if classes is not None else cfg["classes"]
         name = f"sam3_{S}_baked_" + "_".join(normalize_class(c) for c in cl)
@@ -98,8 +90,7 @@ def encoder_dir():
 
 def manifest(cfg, classes=None):
     S, mode = cfg["imgsz"], cfg["mode"]
-    W, H = (S, S) if isinstance(S, int) else S
-    inp = dict(name="pixel_values", **(dict(size=S) if W == H else {}), width=W, height=H, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5)
+    inp = dict(name="pixel_values", size=S, width=S, height=S, color="RGB", resize="stretch", mean=127.5, scale=1 / 127.5)
     source = dict(exporter="SAM3-Edge export.py", mode=mode, checkpoint=cfg["checkpoint"], fix=cfg["fix"], prune=[f"{a}:{k}" for a, k in cfg["prune"]])
     if mode == "text":
         K = cfg["slots"]
