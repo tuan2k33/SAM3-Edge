@@ -8,7 +8,7 @@ H = net size / patch; the ViT position embeddings are rebuilt for H by export._V
   up        w' = U^T w with U the bilinear upsample p -> 14: each p x p patch upscaled to 14 x 14 on its own, then the trained kernel
   bilinear  the kernel itself resized bilinearly to p x p
   area      bilinear, times (14/p)^2 so a flat patch gives the same response
-Box patches (--boxfix): none (transformers grid arange/H, no size patch), grid (the grid of fix.py only: patch centres, 71/72 before 2026-12-22), size (arange/H + w,h x H/72), shipped (grid + size, as fix.py).
+Decoder (--boxfix): frame (the 72 x 72 DETR frame of fix.py, sides up to 1008), none (the stock DETR). The rows of patch_size.csv named grid, size and shipped come from decoder patches since removed (NOTES section 2).
 --windows sets the window size of every windowed ViT layer (trained: 24, 3 x 3 windows at H = 72; H/3 keeps 3 x 3 at another H) and recomputes its RoPE
 positions: --rope interp uses the layer's own precompute_positions, i.e. arange(w) x 24/w (the trained span 0..24, squeezed or stretched), --rope raw
 uses arange(w) (the trained spacing of one per token); the global layers 7/15/23/31 are left to export._VisionEncoder. --attn: pad (transformers:
@@ -16,7 +16,7 @@ zero-padded windows, pad tokens are keys), mask (the same windows, pad tokens ma
 tokens, evenly spaced from 0 to H-w, each token takes the output of the window whose centre is nearest). --sanity compares the stock window forward with
 the one used by mask/slide (no mask) on one image and exits.
 
-    HF_TOKEN=offline HF_HUB_OFFLINE=1 python research/window/patch_size.py --variants 420:14 420:10 420>588:14 588:14 [--kernels pi up] [--boxfix none size] [--windows 24 10] [--n 300]
+    HF_TOKEN=offline HF_HUB_OFFLINE=1 python research/window/patch_size.py --variants 420:14 420:10 420>588:14 588:14 [--kernels pi up] [--boxfix none frame] [--windows 24 10] [--n 300]
 Results go to output/patch_size/<variant>_<kernel>_<boxfix>[_w<window>, if not 24].json (existing files are skipped) and a table to stdout."""
 import argparse, json, os, subprocess, sys, time, zipfile
 from collections import defaultdict
@@ -27,18 +27,15 @@ import torch.nn.functional as F
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), os.path.dirname(os.path.abspath(__file__))]
-from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
-ORIG_COORDS = Sam3DetrDecoder._get_coords
 import export as E, fix, trt_run
 fix.VIT_WINDOW = "24"
 import window_attn as WA
 from transformers.models.sam3 import Sam3Model, Sam3Processor
 
-SHIPPED_COORDS = Sam3DetrDecoder._get_coords
 ap = argparse.ArgumentParser()
 ap.add_argument("--variants", nargs="+", default=["420:14", "420:10", "420>588:14", "588:14"])
 ap.add_argument("--kernels", nargs="+", default=["pi", "up", "bilinear"])
-ap.add_argument("--boxfix", nargs="+", default=["none", "size"])
+ap.add_argument("--boxfix", nargs="+", default=["none", "frame"], choices=["none", "frame"])
 ap.add_argument("--windows", nargs="+", type=int, default=[24])
 ap.add_argument("--rope", nargs="+", default=["interp"], choices=["interp", "raw"])
 ap.add_argument("--attn", nargs="+", default=["pad"], choices=["pad", "mask", "slide"])
@@ -178,7 +175,6 @@ W0 = proj.weight.data.clone()
 WIN = [l for l in model.vision_encoder.backbone.layers if l.window_size > 0]
 GLOB = [l for l in model.vision_encoder.backbone.layers if l.window_size == 0]
 if a.sanity:
-    Sam3DetrDecoder._get_coords = SHIPPED_COORDS; fix.BOX_SIZE_FIX = True
     x = tensor(images([588])[0][1]).cuda().half()
     outs = {}
     for m in ("pad", "custom"):
@@ -221,8 +217,7 @@ for v, k, b, (wn, ro, at, gs) in jobs:
     if os.path.exists(path):
         done[(v, k, b, tag)] = json.load(open(path)); continue
     steps, p, H = parse(v)
-    fix.BOX_SIZE_FIX = b in ("size", "shipped")
-    Sam3DetrDecoder._get_coords = SHIPPED_COORDS if b in ("shipped", "grid") else ORIG_COORDS
+    fix.FRAME_BLOCK = 8 if b == "frame" else None
     conv = nn.Conv2d(3, W0.shape[0], p, stride=p, bias=False).to("cuda").half()
     conv.weight.data = kernel(W0.float().cpu(), p, k if k != "-" else "pi").half().cuda() if p != 14 else W0.clone()
     model.vision_encoder.backbone.embeddings.patch_embeddings.projection = conv

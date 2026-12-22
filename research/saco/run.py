@@ -1,4 +1,4 @@
-"""SA-Co/Gold (SA-1B subset) detections: eager FP16 SAM3, boxes only, one npz per run in output/saco/dets in the residual.py format
+"""SA-Co/Gold (SA-1B subset) detections: eager FP16 SAM3, boxes only, one npz per run in output/saco/dets in the residual_vs1008.py format
 (image key = pair index, class 0, normalised xyxy + score, NMS 0.6, score >= 0.05). Score with score.py, compare with
 research/box_fix/residual_vs1008.py --dets output/saco/dets --ref 1008_n<N>.
 
@@ -13,9 +13,6 @@ ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, ROOT)
 import export as E, fix
 from transformers.models.sam3 import Sam3Model, Sam3Processor
-from transformers.models.sam3.modeling_sam3 import Sam3DetrDecoder
-
-STOCK_COORDS, FIX_COORDS = fix._stock_get_coords, fix._get_coords_centre
 
 ap = argparse.ArgumentParser()
 ap.add_argument("runs", nargs="+")
@@ -38,8 +35,6 @@ print("images", len(files), "pairs", len(pairs), "phrases", len(phrases), flush=
 tok = os.environ.get("HF_TOKEN")
 model = Sam3Model.from_pretrained("facebook/sam3", token=tok).half().to("cuda").eval()
 proc = Sam3Processor.from_pretrained("facebook/sam3", token=tok)
-dec_mod = E._Decoder(model)
-NPF = model.vision_encoder.neck.config.fpn_hidden_size // 2
 
 TE, AM = {}, {}
 for ph in phrases:
@@ -72,36 +67,16 @@ def load_image(f, S):
     return torch.from_numpy(x).permute(2, 0, 1)[None]
 
 
-def pos_for(g, B):
-    return E._sine_pos_enc(1, g, g, torch.device("cuda"), torch.float32, NPF)[:, :, :g, :g].to(torch.float16).expand(B, -1, -1, -1)
-
-
 @torch.no_grad()
-def head(fpn2, tf, tm, stock):
-    B, g = len(tf), fpn2.shape[-1]
-    feat = fpn2.expand(B, -1, -1, -1)
-    enc = model.detr_encoder(vision_features=[feat], text_features=tf, vision_pos_embeds=[pos_for(g, B)], text_mask=tm)
-    shapes = enc.spatial_shapes
-    fix.BOX_SIZE_FIX = not stock
-    Sam3DetrDecoder._get_coords = STOCK_COORDS if stock else FIX_COORDS
-    try:
-        dec = model.detr_decoder(vision_features=enc.last_hidden_state, text_features=enc.text_features, vision_pos_encoding=enc.pos_embeds_flattened, text_mask=tm, spatial_shapes=shapes)
-    finally:
-        fix.BOX_SIZE_FIX = True
-        Sam3DetrDecoder._get_coords = FIX_COORDS
-    hid = dec.intermediate_hidden_states[5]
-    boxes = dec_mod._cxcywh_to_xyxy((dec_mod._inv_sigmoid(dec.reference_boxes[5]) + model.detr_decoder.box_head(hid)).sigmoid())
-    logits = model.dot_product_scoring(decoder_hidden_states=hid[None], text_features=enc.text_features, text_mask=tm).squeeze(-1)[0]
-    scores = logits.sigmoid() * dec.presence_logits[-1].sigmoid()
-    return boxes.float().cpu().numpy(), scores.float().cpu().numpy()
+def head(w, fpn2, pos, tf, tm):
+    B = len(tf)
+    boxes, logits, _, _, presence = w.decoder(fpn2.expand(B, -1, -1, -1), pos.expand(B, -1, -1, -1), tf, tm)
+    return boxes.float().cpu().numpy(), (logits.sigmoid() * presence.sigmoid()).float().cpu().numpy()
 
 
-def vision(S, stock):
-    fix.set_fix(False) if stock else None
-    try:
-        return E._VisionEncoderFull(model, "cuda", S).cuda().eval().half()
-    finally:
-        fix.set_fix(True)
+def wrapper(S, stock):
+    fix.set_fix(not stock)
+    return E.DynamicVisionDecoderWrapper(model, "cuda", S, K=1).cuda().eval().half()
 
 
 os.makedirs(args.dets, exist_ok=True)
@@ -113,19 +88,19 @@ for r in args.runs:
         raise SystemExit("stock runs must come first")
     seen_fixed = seen_fixed or not stock
     chunk = args.rows or (6 if S >= 1008 else 12 if S >= 672 else 24)
-    w = vision(S, stock)
+    w = wrapper(S, stock)
     rows, t0, tv, th = [], time.time(), 0.0, 0.0
     for n, (f, idx) in enumerate(by_file.items()):
         x = load_image(f, S).cuda().half()
         torch.cuda.synchronize(); a = time.time()
         with torch.no_grad():
-            fpn2 = w(x)[0]
+            fpn2, pos = w.vision_enc(x)[:2]
         torch.cuda.synchronize(); tv += time.time() - a; a = time.time()
         for c in range(0, len(idx), chunk):
             ii = idx[c:c + chunk]
             tf = torch.cat([TE[pairs[i]["text_input"]] for i in ii]).cuda()
             tm = torch.cat([AM[pairs[i]["text_input"]] for i in ii]).cuda()
-            boxes, scores = head(fpn2, tf, tm, stock)
+            boxes, scores = head(w, fpn2, pos, tf, tm)
             for j, i in enumerate(ii):
                 d = np.c_[np.clip(boxes[j], 0, 1), scores[j]]
                 d = nms(d[(d[:, 4] >= 0.05) & (d[:, 2] > d[:, 0]) & (d[:, 3] > d[:, 1])])
