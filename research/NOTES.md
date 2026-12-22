@@ -17,7 +17,7 @@ Setup unless noted: RTX 3050 Ti 4 GB laptop, WSL2, TensorRT 11.5, FP16. Timings 
 | Precision | FP16, strongly typed, `pixel_values` fp32 | (7) |
 | Input shape | square by default; `WxH` supported | accuracy follows the pixel count, not the aspect (1) |
 | Masks | 36 x 36 output, parser bilinear over the box | at 672 as good as at 1008 for the same object (3) |
-| Live classes | proposed, user to confirm: `text` by default, external text for a tight GPU | `text` pays only the rows in use, external needs 1.3 GB less (4) |
+| Live classes | `text` (`ovd/2`) = a baked engine with K plugin slots, a few K prebuilt (1, 2, 4), one shared text encoder | baked speed in stock `nvinfer`, 1.3 GB less VRAM than the three-engine split; the split paid only the rows in use but filled 3.9 GB of a 4 GB GPU (4) |
 | Baked export | refit of a cached shell engine | same detections, under a minute per class set (7) |
 
 ## 1. Input size and the ViT (`window/`, `rope/`)
@@ -153,10 +153,10 @@ Only the DETR encoder, decoder and mask head run per class slot; the ViT runs on
 | Way | Status | Key numbers |
 |---|---|---|
 | `baked`: classes as constants, slots in the batch axis | shipped (`ovd/1`) | one engine per class set; re-export to change |
-| `text` split (`ovd/2`): `vit.engine` once per image, `head.engine` per (image, class) row, `text_encoder.engine` | shipped | head 5.7 ms per row + 4 (R = 1 / 4 / 8: 10.0 / 23.4 / 46.0 ms); context ~48 MiB per `max_rows` row (8: 390 MiB); deepstream-ovd 2 cameras 45 fps with masks vs ~29 for the old one-engine text; class change 0.2 s known / 6.6 s new, no stall |
-| external text (`classes = external:K`, plugin `OvdExternalText` v2, `ovd_set_text`) | prototype | a `baked` engine with live classes in stock `nvinfer`: same detections as baked on the same features (bit-identical against an engine from the same build; against a separate build IoU 0.99), same speed (b1 78.1 vs 77.8 ms, b2 141.7 vs 142.1); deepstream-ovd 13.6 vs 13.8 fps, switch ~0.5 s known / ~8 s new; empty slots still cost ~6 ms each. Generation tag: the class column is `slot + K x (version % 8)`, so labels follow the features each run read: 2 cameras, 61 changes 0.4 s apart that reorder the slots, no wrong label (per-camera counts as in a run without changes) |
+| `text` split in three engines: ViT once per image, head per (image, class) row, text encoder | dropped (VRAM) | head 5.7 ms per row + 4 (R = 1 / 4 / 8: 10.0 / 23.4 / 46.0 ms); context ~48 MiB per `max_rows` row (8: 390 MiB); deepstream-ovd 2 cameras 45 fps with masks vs ~29 for the old one-engine text; class change 0.2 s known / 6.6 s new, no stall |
+| `text` (`ovd/2`): K plugin slots (plugin `OvdExternalText` v2, `ovd_set_text`), shared text encoder | shipped | a `baked` engine with live classes in stock `nvinfer`: same detections as baked on the same features (bit-identical against an engine from the same build; against a separate build IoU 0.99), same speed (b1 78.1 vs 77.8 ms, b2 141.7 vs 142.1); deepstream-ovd 13.6 vs 13.8 fps, switch ~0.5 s known / ~8 s new; empty slots still cost ~6 ms each. Generation tag: the class column is `slot + K x (version % 8)`, so labels follow the features each run read: 2 cameras, 61 changes 0.4 s apart that reorder the slots, no wrong label (per-camera counts as in a run without changes) |
 | one-engine `text` with 5 fixed slots | dropped | ~100 ms at b1 whatever the use; a class change reloaded the 968 MB engine (11-15 s stall) |
-| data-dependent rows: compact slots (`nonzero`/`index_select`), `external:K:dynamic` (slice to k) | dropped | compact: faster only at 1-2 slots, 8-13% slower than baked at 1 (host sync, no CUDA graph, DETR out of Myelin fusion); dynamic k does not build on TensorRT 11.5 ("Could not find any implementation for node {ForeignNode[...Sigmoid]}") |
+| data-dependent rows: compact slots (`nonzero`/`index_select`), plugin slots sliced to the k in use | dropped | compact: faster only at 1-2 slots, 8-13% slower than baked at 1 (host sync, no CUDA graph, DETR out of Myelin fusion); dynamic k does not build on TensorRT 11.5 ("Could not find any implementation for node {ForeignNode[...Sigmoid]}") |
 | fewer queries (200 per slot) | dropped | 100 / 50 / 25 keep ~83-90 / 68-82 / ~59% of detections, time unchanged |
 
 **N classes in one slot, no training** (500 val images, 420, mean AP over the classes; scripts in git at `203532a`, `2d0565f`, `0ee7f50`):
@@ -170,11 +170,9 @@ Only the DETR encoder, decoder and mask head run per class slot; the ViT runs on
 | hand groups, 4 slots | | | 0.23 |
 | one prompt-free slot, queries classified by the names (80 classes) | | | 0.008 (80 slots: 0.384) |
 
-**External text vs `text`** (deepstream-ovd, 672, 2 file cameras, interval 0, cam0 `person`, cam1 `car`, 45 s): `text` 7.59 fps total, VRAM 3.9 GB (of 4); external (`external:4`, `max_batch` 4) 6.18 fps, 2.6 GB. Switch: known classes ~0.5 s for both, new ones ~6.5 s (`text`) / ~8 s (external). External runs all K slots whatever is in use (here 2 of 4 empty) and `text` only the rows in use, so `text` is faster when the cameras use fewer classes than K, external needs 1.3 GB less. Both stay: `text` by default, external for a tight GPU or a fixed small K.
+**Plugin slots vs the split** (deepstream-ovd, 672, 2 file cameras, interval 0, cam0 `person`, cam1 `car`, 45 s): split 7.59 fps total, VRAM 3.9 GB (of 4); plugin slots (K = 4, `max_batch` 4) 6.18 fps, 2.6 GB. Switch: known classes ~0.5 s for both, new ones ~6.5 / ~8 s. The plugin engine runs all K slots whatever is in use (here 2 of 4 empty, ~10 ms per empty slot and image), the split only the rows in use; the VRAM decided it.
 
-**`text` = baked beyond person** (`tools/compare.py engines`, 672, 300 images): `car` (from `car, truck`): 97 boxes each, score change of the same object median 0.000, worst -0.044, none gone or new, AP@0.5 0.779 vs 0.768 (95% [-0.008, +0.038]); `dog`: 7 boxes each, worst -0.003. The split engines give the baked detections for any class, not only `person`.
-
-**Head batch vs loop** (672, `tools/bench_head.py`): 1 / 2 / 3 / 4 / 5 / 8 rows 16.8 / 27.7 / 39.9 / 50.9 / 64.2 / 101.0 ms, so 5 rows in one call take 64 ms against 84 ms for 5 calls of 1 row (-24%): `run_text.py` batching all rows of a batch is right. Context 828 MiB at `max_rows` 8 (544 MiB for the 1-row shape).
+**Encoded text = baked beyond person** (`tools/compare.py engines`, 672, 300 images, the split engines with the shared text encoder): `car` (from `car, truck`): 97 boxes each, score change of the same object median 0.000, worst -0.044, none gone or new, AP@0.5 0.779 vs 0.768 (95% [-0.008, +0.038]); `dog`: 7 boxes each, worst -0.003. Text encoded at runtime gives the baked detections for any class, not only `person`.
 
 **Compound prompts select** (`compound/run.py`, 672, 313 COCO images with a person and a bicycle, dog or phone, 741 people; a person is positive from the labels: a bicycle under them, a dog next to them, a phone in their box). ROC AUC of the prompt's score between positive and negative people, share over 0.5:
 

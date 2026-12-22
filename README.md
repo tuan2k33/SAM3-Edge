@@ -12,20 +12,20 @@ The modes are the class modes of the engine contract (below).
 
 | | `baked` | `text` |
 |---|---|---|
-| Classes | baked into the engine at export | free text, supplied at runtime |
-| How many | any number (cost grows with it) | up to `max_rows` (8) classes over all images of a batch, you pay only for the classes in use |
-| Changing the classes | another engine (re-export) | encode the new text, no re-export ever |
-| Engine folder | `weight/sam3_{imgsz}_baked_{classes}/` | `weight/sam3_{imgsz}_text/` |
+| Classes | baked into the engine at export | free text, supplied at runtime through a TensorRT plugin |
+| How many | any number (cost grows with it) | up to K (`slots`); every inference pays for all K, used or not |
+| Changing the classes | another engine (re-export) | encode the new text and hand it to the plugin: no re-export, no rebuild, no reload |
+| Engine folder | `weight/sam3_{imgsz}_baked_{classes}/` | `weight/sam3_{imgsz}_text{K}/`, plus the shared `weight/sam3_text_encoder/` |
 
 ## Quick start
 
 ```bash
 pip install torch torchvision numpy opencv-python pillow transformers einops ftfy regex iopath onnx onnxconverter-common tensorrt   # in a venv; SAM3 ships inside transformers
 python3 export.py configs/baked.txt --set classes=truck,car   # -> weight/sam3_672_baked_truck_car/
-python3 export.py configs/text.txt                            # -> weight/sam3_672_text/   (once, ever)
+python3 export.py configs/text.txt --set slots=2              # -> weight/sam3_672_text2/  (once per K)
 ```
 
-Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `max_rows`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
+Each mode has an export config in `configs/` (imgsz, fix, batch, classes or `slots`, `trt_args`, `prune`); `--set key=value` overrides a key for one run, `--skip-trt` writes only the ONNX. Also needed: TensorRT (`trtexec`) and CUDA. SAM3.1 (`sam3.1_multiplex.pt`) has a different architecture and is not supported.
 
 The first `baked` export for a given size and class count traces the model into a template ONNX and builds a shell engine whose class text stays refittable, both cached under `~/.cache/sam3-edge/baked/` (about 1 GB each). Later class sets of the same count, batch profile and TensorRT only encode their text and refit those weights into a copy of the shell (`refit.py`): under a minute for the whole `export.py` run instead of 2-5 minutes, with the same detections and speed. A `trt_args` flag other than `--memPoolSize=workspace:` and `--builderOptimizationLevel=` falls back to a full `trtexec` build.
 
@@ -36,9 +36,9 @@ The first `baked` export for a given size and class count traces the model into 
 An engine folder holds the TensorRT engine(s) and `manifest.json`. What SAM3-Edge writes:
 
 - **Input** `pixel_values`, fp32 `[B,3,H,W]`, RGB, resized straight to W x H (no letterbox), `(pixel - 127.5) / 127.5`; W and H are multiples of 14 (manifest `input.width`, `input.height`, plus `size` when square).
-- **Outputs** (`baked`) `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
+- **Outputs** `detections` `[B,N,6]` = `x1 y1 x2 y2 score class` in input pixels, and `masks` `[B,N,36,36]` probabilities over the whole input.
 - **`baked`**: `sam3.engine`, N = classes x 200, the class names in `manifest.json` `classes.labels`.
-- **`text`** (`ovd/2`, split): `vit.engine` (`pixel_values` -> `fpn0`, `fpn1`, `fpn2`, once per image), `head.engine` (`fpn0-2` + `text_features` fp16 `[R,32,256]` + `text_mask` bool `[R,32]` -> `detections` `[R,200,6]` + `masks` `[R,200,36,36]`, R = rows 1..`max_rows`, one row per (image, class) pair, the class column is 0: the host sets it) and `text_encoder.engine` (tokenizer `facebook/sam3`, `input_ids` + `attention_mask` -> `text_features` + `text_mask`). The manifest has `backbone`, `head` and `classes.text_encoder` entries; the canonical definition is in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
+- **`text`** (`ovd/2`): `sam3.engine`, N = K x 200, the plugin `libovd_text.so` next to it (`ovd_set_text` fills the K slots, the `class` column is `slot + K x generation`), and the shared text encoder `../sam3_text_encoder/text_encoder.engine` (tokenizer `facebook/sam3`, `input_ids` + `attention_mask` -> `text_features` + `text_mask`). The canonical definition is in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - **`source`** in the manifest records the exporter, the mode, the checkpoint, `fix` and the prune list.
 
 The engines follow the engine contract (`ovd/1` baked, `ovd/2` text); to run them on cameras or files see [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
@@ -52,18 +52,16 @@ export.py configs/baked.txt   (once per class set)
   -> weight/sam3_{imgsz}_baked_{classes}/sam3.engine        pixel_values -> detections + masks
 ```
 
-**text.** The classes are a runtime input and the model is split in three engines: the ViT runs once per image (`vit.engine`), the DETR encoder, decoder and mask head run once per (image, class) row (`head.engine`), and a text encoder runs when the classes change. The host builds the rows, so each camera pays only for its own classes, and a class change re-encodes the text; no engine is rebuilt and no engine is reloaded. `max_rows` (config key, default 8) bounds the classes over the images of one batch and sets the head's activation memory. Why split, with the numbers: `research/NOTES.md` section 4.
+**text.** A `baked` engine whose K class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. The engine writes the generation of the text it read into the class column (`slot + K x generation`), so an app names each detection from the classes it was computed with. Every inference runs all K slots, so build a few K and use the smallest that holds your classes. The text encoder that turns class names into features is built once into `weight/sam3_text_encoder/` and shared by every K. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build` before the export; the library is copied next to the engine.
 
 ```
-export.py configs/text.txt   (once)
-  -> text_encoder.engine   input_ids + attention_mask -> text_features + text_mask
-  -> vit.engine            pixel_values -> fpn0, fpn1, fpn2
-  -> head.engine           fpn0-2 + text_features + text_mask (rows) -> detections + masks
+export.py configs/text.txt --set slots=K   (once per K)
+  -> weight/sam3_{imgsz}_text{K}/sam3.engine + libovd_text.so   pixel_values -> detections + masks, classes from ovd_set_text
+  -> weight/sam3_text_encoder/text_encoder.engine               input_ids + attention_mask -> text_features + text_mask (first time only)
 ```
 
 **Prompt-free.** An empty `classes` exports a one-slot `baked` engine with a learned 8-token embedding (`prompts/object.pt`, label `object`) that finds objects of any class at the speed of a one-class engine; it does not name the class. A class entry `label@file.pt` bakes any other learned embedding in place of a word.
 
-**External text** (prototype): `--set classes=external:4` exports a `baked` engine whose 4 class slots are filled at runtime through the TensorRT plugin in `plugin/` (`ovd_set_text`): it runs in stock `nvinfer` at baked speed and the classes change without a rebuild or reload. The engine writes the generation of the text it read into the class column (`slot + 4 x generation`), so an app names each detection from the classes it was computed with; the plugin library is copied next to the engine and named in the manifest. Build the plugin with `cmake -S plugin -B output/plugin_build && cmake --build output/plugin_build` before the export; details in `research/NOTES.md` section 4.
 
 ### Input size
 
@@ -90,9 +88,9 @@ SAM3-Edge/
 ├── fix.py           # the four imgsz != 1008 fixes (decoder box patches, ViT window, RoPE), switched by fix = true/false
 ├── configs/         # export configs: baked.txt, text.txt
 ├── prompts/         # object.pt, the learned prompt-free embedding
-├── plugin/          # OvdExternalText TensorRT plugin (external text, prototype)
+├── plugin/          # OvdExternalText TensorRT plugin (text mode)
 ├── prune.py         # find the ViT sub-blocks a config can do without, write <config>_pruned.txt, build it
-├── tools/           # compare.py (engines on COCO val2017, per object), vis.py, bench.py, bench_head.py, check_split.py, manifest.py
+├── tools/           # compare.py (engines on COCO val2017, per object), vis.py, bench.py, check_text.py, manifest.py
 ├── test/            # bus.jpg and the data symlink (COCO val2017 for tools/ and research/)
 ├── research/        # NOTES.md (what was tried, kept and dropped) and the scripts behind it
 └── weight/, output/ # engines and outputs (not in git)
@@ -102,14 +100,13 @@ SAM3-Edge/
 
 **2026-12**
 - Class modes `baked` and `text` (formerly `set-classes`, `open-text`); every engine folder carries a `manifest.json` (`ovd/1`, `ovd/2`).
-- `text` is three engines: `vit.engine`, `head.engine`, `text_encoder.engine`.
+- `text` is a K-slot engine filled at runtime through a TensorRT plugin, with a shared text encoder.
 - The DeepStream pipelines live in [deepstream-ovd](https://github.com/tuan2k33/deepstream-ovd).
 - Export settings in `configs/<mode>.txt`; pruning per config with `prune.py`.
 - `fix = true` (default) adds the stretched ViT window to the box fixes; at 1008 it gives stock SAM3's detections exactly. Re-export to get it.
 - The mask head runs stock SAM3's prompt cross-attention.
 - Default imgsz 672; recommended 336 / 672 / 1008.
 - Empty `classes` = prompt-free engine.
-- External-text prototype (`classes = external:K`, `plugin/`), with a generation tag in the class column.
 - `baked` exports refit a cached shell engine instead of building one (under a minute per class set).
 - Dual-licensed Apache-2.0 OR MIT.
 
