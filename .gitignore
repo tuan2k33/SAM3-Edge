@@ -24,3 +24,4 @@ test/data
 .idea/
 *.swp
 /data
+/.trash
